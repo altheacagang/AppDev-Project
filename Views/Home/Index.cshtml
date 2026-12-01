@@ -1,8 +1,39 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Welcome to Lagilap";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
+<section class="lagilap-hero-bg d-flex flex-column justify-content-center align-items-center text-center px-3">
+    <div class="col-12 col-sm-9 col-md-6 col-lg-4 position-relative" style="z-index: 2;">
+        <img src="~/images/logolagoon.png" alt="Lagilap Logo" class="img-fluid mb-3" style="max-height: 110px;"
+             onerror="this.style.display='none'; document.getElementById('fallbackTitle').style.display='block';" />
+        <h1 id="fallbackTitle" class="lagilap-display fw-bold display-5 mb-2" style="display: none;">LAGILAP</h1>
+
+        <p class="fw-semibold small text-uppercase mb-4" style="color: #4a3535; letter-spacing: 0.5px;">
+            Explore the Lagoon and discover new food stalls
+        </p>
+
+        <div class="d-grid gap-3 mb-3">
+            <a asp-area="Identity" asp-page="/Account/Login" class="btn btn-lagilap shadow-sm">
+                Sign In
+            </a>
+            <a asp-controller="Map" asp-action="LagoonMap" class="btn btn-lagilap shadow-sm">
+                Continue as Guest
+            </a>
+        </div>
+
+        <div class="d-flex flex-column gap-1 mt-2">
+            <a asp-area="Identity" asp-page="/Account/Register" class="small fw-semibold text-decoration-underline" style="color: var(--lagilap-maroon);">
+                CREATE ACCOUNT
+            </a>
+            <a asp-controller="Map" asp-action="LagoonMap" class="small fw-bold text-uppercase text-decoration-none mt-1" style="color: var(--lagilap-maroon);">
+                FOOD STALLS &amp; MAP
+            </a>
+        </div>
+    </div>
+
+    <!-- Bottom Gold & Maroon Ribbon Wave -->
+    <svg class="lagilap-wave-footer" viewBox="0 0 1440 120" preserveAspectRatio="none">
+        <path d="M0,45 C420,120 980,10 1440,65 L1440,120 L0,120 Z" fill="#e5a91a"></path>
+        <path d="M0,75 C480,130 1020,30 1440,40 L1440,120 L0,120 Z" fill="#7a1219"></path>
+    </svg>
+</section>
