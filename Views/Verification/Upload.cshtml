@@ -1,0 +1,92 @@
+@model LaGilap.Controllers.VerificationController.UploadIdViewModel
+@using LaGilap.Models
+@{
+    ViewData["Title"] = "Student ID Verification";
+    var latestRequest = ViewBag.LatestRequest as StudentVerification;
+    var successMessage = TempData["SuccessMessage"] as string;
+}
+
+<div class="container py-4" style="max-width: 720px;">
+    <h2 class="mb-2">Student ID Verification</h2>
+    <p class="text-muted mb-4">
+        I-upload ang iyong Student ID number at malinaw na larawan ng iyong Student ID para ma-verify ng admin.
+    </p>
+
+    @if (!string.IsNullOrWhiteSpace(successMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @successMessage
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <h5 class="card-title mb-3">Current Verification Status</h5>
+
+            @if (latestRequest == null)
+            {
+                <p class="text-muted mb-0">Wala ka pang naisumiteng Student ID verification request.</p>
+            }
+            else
+            {
+                var statusText = latestRequest.Status.ToString();
+                var badgeClass = statusText switch
+                {
+                    "Approved" => "bg-success",
+                    "Rejected" => "bg-danger",
+                    _ => "bg-warning text-dark"
+                };
+
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="fw-semibold">Status:</span>
+                    <span class="badge @badgeClass">@statusText</span>
+                </div>
+                <div class="mb-1">
+                    <span class="text-muted">Student ID Number:</span>
+                    <strong>@latestRequest.StudentIdNumber</strong>
+                </div>
+                <div class="mb-1">
+                    <span class="text-muted">Submitted At:</span>
+                    <span>@latestRequest.SubmittedAt.ToLocalTime().ToString("MMM dd, yyyy hh:mm tt")</span>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(latestRequest.RejectionReason))
+                {
+                    <div class="alert alert-danger mt-3 mb-0">
+                        <strong>Rejection Reason:</strong> @latestRequest.RejectionReason
+                    </div>
+                }
+            }
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <h5 class="card-title mb-3">Submit Student ID</h5>
+
+            <form asp-action="Upload" asp-controller="Verification" method="post" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                <div class="mb-3">
+                    <label asp-for="StudentIdNumber" class="form-label"></label>
+                    <input asp-for="StudentIdNumber" class="form-control" placeholder="e.g., 2024-00123-MN-0" />
+                    <span asp-validation-for="StudentIdNumber" class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="IdImage" class="form-label"></label>
+                    <input asp-for="IdImage" type="file" accept=".jpg,.jpeg,.png,.webp" class="form-control" />
+                    <span asp-validation-for="IdImage" class="text-danger"></span>
+                </div>
+
+                <button type="submit" class="btn btn-primary">Submit for Verification</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,206 @@
+@model LaGilap.Controllers.AdminController.AdminDashboardViewModel
+@using LaGilap.Models
+@{
+    ViewData["Title"] = "Admin Dashboard";
+    var currentFilter = ViewBag.StatusFilter as string ?? "All";
+    var successMessage = TempData["SuccessMessage"] as string;
+    var errorMessage = TempData["ErrorMessage"] as string;
+}
+
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">Admin Dashboard</h2>
+            <p class="text-muted mb-0">Pamamahala ng Student ID verifications at user accounts.</p>
+        </div>
+        <div class="btn-group mt-2 mt-md-0" role="group" aria-label="Status filter">
+            <a asp-action="Index" asp-route-statusFilter="All" class="btn btn-outline-secondary @(currentFilter == "All" ? "active" : "")">All</a>
+            <a asp-action="Index" asp-route-statusFilter="Pending" class="btn btn-outline-warning @(currentFilter == "Pending" ? "active" : "")">Pending</a>
+            <a asp-action="Index" asp-route-statusFilter="Approved" class="btn btn-outline-success @(currentFilter == "Approved" ? "active" : "")">Approved</a>
+            <a asp-action="Index" asp-route-statusFilter="Rejected" class="btn btn-outline-danger @(currentFilter == "Rejected" ? "active" : "")">Rejected</a>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(successMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @successMessage
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @errorMessage
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="card shadow-sm border-warning">
+                <div class="card-body">
+                    <div class="text-muted small">Pending Verifications</div>
+                    <div class="fs-3 fw-bold">@Model.PendingCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card shadow-sm border-success">
+                <div class="card-body">
+                    <div class="text-muted small">Approved IDs</div>
+                    <div class="fs-3 fw-bold">@Model.ApprovedCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card shadow-sm border-danger">
+                <div class="card-body">
+                    <div class="text-muted small">Rejected IDs</div>
+                    <div class="fs-3 fw-bold">@Model.RejectedCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card shadow-sm border-primary">
+                <div class="card-body">
+                    <div class="text-muted small">Total Accounts</div>
+                    <div class="fs-3 fw-bold">@Model.TotalUsersCount</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white">
+            <h5 class="mb-0">Student ID Verification Requests</h5>
+        </div>
+        <div class="card-body table-responsive">
+            @if (!Model.Verifications.Any())
+            {
+                <p class="text-muted mb-0">Walang verification requests para sa napiling filter.</p>
+            }
+            else
+            {
+                <table class="table table-bordered align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Student</th>
+                            <th>Student ID #</th>
+                            <th>ID Image</th>
+                            <th>Submitted</th>
+                            <th>Status</th>
+                            <th style="min-width: 260px;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.Verifications)
+                        {
+                            var badgeClass = item.Status switch
+                            {
+                                VerificationStatus.Approved => "bg-success",
+                                VerificationStatus.Rejected => "bg-danger",
+                                _ => "bg-warning text-dark"
+                            };
+
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">@(string.IsNullOrWhiteSpace(item.User?.FullName) ? item.User?.Email : item.User?.FullName)</div>
+                                    <div class="small text-muted">@item.User?.Email</div>
+                                </td>
+                                <td><strong>@item.StudentIdNumber</strong></td>
+                                <td>
+                                    <a asp-action="ViewIdImage" asp-route-id="@item.VerificationId" target="_blank" class="btn btn-sm btn-outline-primary">
+                                        View ID
+                                    </a>
+                                </td>
+                                <td class="small">@item.SubmittedAt.ToLocalTime().ToString("MMM dd, yyyy hh:mm tt")</td>
+                                <td>
+                                    <span class="badge @badgeClass">@item.Status</span>
+                                    @if (!string.IsNullOrWhiteSpace(item.RejectionReason))
+                                    {
+                                        <div class="small text-danger mt-1">Reason: @item.RejectionReason</div>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="d-flex flex-column gap-2">
+                                        <form asp-action="Approve" asp-route-id="@item.VerificationId" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-success w-100">Approve</button>
+                                        </form>
+
+                                        <form asp-action="Reject" asp-route-id="@item.VerificationId" method="post" class="d-flex gap-1">
+                                            @Html.AntiForgeryToken()
+                                            <input type="text" name="rejectionReason" class="form-control form-control-sm" placeholder="Reason (optional)" />
+                                            <button type="submit" class="btn btn-sm btn-danger">Reject</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-white">
+            <h5 class="mb-0">User Account Management</h5>
+        </div>
+        <div class="card-body table-responsive">
+            <table class="table table-bordered align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>User</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var u in Model.Users)
+                    {
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">@(string.IsNullOrWhiteSpace(u.FullName) ? u.Email : u.FullName)</div>
+                                <div class="small text-muted">@u.Email</div>
+                            </td>
+                            <td><span class="badge bg-secondary">@u.Role</span></td>
+                            <td>
+                                @if (u.IsSuspended)
+                                {
+                                    <span class="badge bg-danger">Suspended</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success">Active</span>
+                                }
+                            </td>
+                            <td>
+                                @if (u.IsSuspended)
+                                {
+                                    <form asp-action="ActivateUser" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="userId" value="@u.Id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-success">Activate</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <form asp-action="SuspendUser" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="userId" value="@u.Id" />
+                                        <input type="hidden" name="days" value="30" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Suspend (30d)</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div> 
