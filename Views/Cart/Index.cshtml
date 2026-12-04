@@ -1,0 +1,92 @@
+﻿@model List<LaGilap.Models.CartItem>
+@{
+    ViewData["Title"] = "My Cart";
+    var total = Model.Sum(x => x.Subtotal);
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Shopping Cart</h2>
+        @if (Model.Any())
+        {
+            <form asp-action="Clear" method="post">
+                <button type="submit" class="btn btn-sm btn-outline-danger">Clear Cart</button>
+            </form>
+        }
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-warning">@TempData["Error"]</div>
+    }
+
+    @if (!Model.Any())
+    {
+        <div class="alert alert-info">
+            Your cart is empty. <a asp-controller="Stalls" asp-action="Index">Browse Lagoon stalls</a> to add food!
+        </div>
+    }
+    else
+    {
+        <p class="text-muted">Ordering from: <strong>@Model.First().StallName</strong></p>
+
+        <div class="table-responsive">
+            <table class="table table-bordered align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Item</th>
+                        <th>Price</th>
+                        <th style="width: 170px;">Quantity</th>
+                        <th>Subtotal</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <td>@item.ProductName</td>
+                            <td>₱@item.Price.ToString("N2")</td>
+                            <td>
+                                <form asp-action="UpdateQuantity" method="post" class="d-flex gap-1">
+                                    <input type="hidden" name="productId" value="@item.ProductId" />
+                                    <input type="number" name="quantity" value="@item.Quantity" min="1" max="20" class="form-control form-control-sm" />
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">Update</button>
+                                </form>
+                            </td>
+                            <td>₱@item.Subtotal.ToString("N2")</td>
+                            <td>
+                                <form asp-action="Remove" method="post">
+                                    <input type="hidden" name="productId" value="@item.ProductId" />
+                                    <button type="submit" class="btn btn-sm btn-danger">Remove</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th colspan="3" class="text-end">Total Amount:</th>
+                        <th colspan="2">₱@total.ToString("N2")</th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <div class="card p-3 mt-3" style="max-width: 450px;">
+            <h5>Checkout Details</h5>
+            <form asp-action="Checkout" method="post">
+                <div class="mb-3">
+                    <label for="pickupTime" class="form-label">Preferred Pickup Time</label>
+                    <input type="datetime-local" id="pickupTime" name="pickupTime" class="form-control"
+                           value="@DateTime.Now.AddMinutes(20).ToString("yyyy-MM-ddTHH:mm")" required />
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Place Order (₱@total.ToString("N2"))</button>
+            </form>
+        </div>
+    }
+</div>

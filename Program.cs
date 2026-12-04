@@ -1,5 +1,5 @@
-using LaGilap.Models;
 using LaGilap.Data;
+using LaGilap.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,7 +21,7 @@ namespace LaGilap
              options.SignIn.RequireConfirmedAccount = false)
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<ApplicationDbContext>();
-
+            builder.Services.AddSession();
             var app = builder.Build();
 
             using (var scope = app.Services.CreateScope())
@@ -45,6 +45,7 @@ namespace LaGilap
 
             app.UseHttpsRedirection();
             app.UseRouting();
+            app.UseSession();
 
             app.UseAuthorization();
 

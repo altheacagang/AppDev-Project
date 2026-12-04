@@ -1,0 +1,35 @@
+﻿@model LaGilap.Models.Order
+@{
+    ViewData["Title"] = "Order Confirmation";
+}
+
+<div class="container mt-4">
+    <div class="alert alert-success">
+        <h4 class="alert-heading">Order Placed Successfully!</h4>
+        <p class="mb-0">
+            Order <strong>#@Model.OrderId</strong> for <strong>@(Model.Stall?.StallName ?? "Lagoon Stall")</strong> is now <strong>@Model.Status</strong>.
+            Pickup scheduled for <strong>@Model.PickupTime.ToString("MMM dd, yyyy hh:mm tt")</strong>.
+        </p>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between">
+            <strong>@(Model.Stall?.StallName ?? "Lagoon Stall")</strong>
+            <span class="badge bg-warning text-dark">@Model.Status</span>
+        </div>
+        <ul class="list-group list-group-flush">
+            @foreach (var item in Model.Items)
+            {
+                <li class="list-group-item d-flex justify-content-between">
+                    <span>@item.Quantity x @(item.Product?.ProductName ?? "Item")</span>
+                    <span>₱@((item.Quantity * item.UnitPrice).ToString("N2"))</span>
+                </li>
+            }
+        </ul>
+        <div class="card-footer text-end">
+            <strong>Total Amount: ₱@Model.TotalAmount.ToString("N2")</strong>
+        </div>
+    </div>
+
+    <a asp-action="MyOrders" class="btn btn-outline-primary">View All My Orders</a>
+</div>
