@@ -6,10 +6,12 @@
 <div class="d-flex align-items-center gap-2">
     @if (SignInManager.IsSignedIn(User))
     {
+        var displayName = User.Identity?.Name ?? "Account";
+
         <a class="btn btn-sm rounded-pill px-3 fw-semibold text-decoration-none"
            style="background: var(--lagilap-cream-soft); border: 1px solid var(--lagilap-border); color: var(--lagilap-ink);"
            asp-area="Identity" asp-page="/Account/Manage/Index" title="Manage">
-            @User.Identity?.Name
+            @displayName
         </a>
         <form class="d-inline m-0" asp-area="Identity" asp-page="/Account/Logout"
               asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })" method="post">
@@ -23,11 +25,11 @@
     {
         <a class="btn btn-sm rounded-pill px-3 fw-semibold text-decoration-none"
            style="color: var(--lagilap-maroon);"
-           asp-area="Identity" asp-page="/Account/Register">
+           asp-area="" asp-controller="Account" asp-action="Register">
             Create Account
         </a>
         <a class="btn btn-sm rounded-pill px-3 fw-semibold lagilap-btn-primary"
-           asp-area="Identity" asp-page="/Account/Login">
+           asp-area="" asp-controller="Account" asp-action="Login">
             Sign In
         </a>
     }

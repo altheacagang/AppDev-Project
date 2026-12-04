@@ -60,11 +60,25 @@
         @RenderBody()
     </main>
 
-    <div id="lagilap-loading-overlay" aria-hidden="true">
-        <div class="lagilap-card p-4 text-center">
-            <div class="lagilap-spinner-ring mx-auto mb-3"></div>
-            <div class="font-display fs-5" style="color: var(--lagilap-maroon);">LAGILAP</div>
-            <div class="small" style="color: var(--lagilap-muted);">Just a moment — getting things ready.</div>
+    <div id="lagilap-loading-overlay" class="lagilap-loading-backdrop d-none" aria-hidden="true">
+        <div class="lagilap-loading-card text-center">
+            <div class="fw-semibold text-uppercase"
+                 style="color: var(--lagilap-maroon); font-size: 12px; line-height: 18px; letter-spacing: 2px;">
+                LAGILAP
+            </div>
+
+            <div class="lagilap-pulse-loader mx-auto my-1" aria-hidden="true">
+                <div class="lagilap-pulse-ring"></div>
+                <div class="lagilap-pulse-dot"></div>
+            </div>
+
+            <div class="fw-semibold"
+                 style="color: var(--lagilap-maroon); font-size: 16px; line-height: 22px;">
+                Loading Lagoon stalls...
+            </div>
+            <div style="color: var(--lagilap-maroon); font-size: 12px; line-height: 18px;">
+                Just a moment &mdash; getting things ready.
+            </div>
         </div>
     </div>
 
