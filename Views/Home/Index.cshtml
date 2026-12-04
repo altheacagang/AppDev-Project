@@ -2,38 +2,172 @@
     ViewData["Title"] = "Welcome to Lagilap";
 }
 
-<section class="lagilap-hero-bg d-flex flex-column justify-content-center align-items-center text-center px-3">
-    <div class="col-12 col-sm-9 col-md-6 col-lg-4 position-relative" style="z-index: 2;">
-        <img src="~/images/logolagoon.png" alt="Lagilap Logo" class="img-fluid mb-3" style="max-height: 110px;"
-             onerror="this.style.display='none'; document.getElementById('fallbackTitle').style.display='block';" />
-        <h1 id="fallbackTitle" class="lagilap-display fw-bold display-5 mb-2" style="display: none;">LAGILAP</h1>
+<div class="d-flex flex-column gap-4">
+    <!-- Hero & Search Card -->
+    <section class="lagilap-card p-4 p-md-5">
+        <div class="d-flex flex-column gap-3 mb-4">
+            <div>
+                <span class="badge rounded-pill px-3 py-2 fw-semibold"
+                      style="background: #FFEDEC; color: var(--lagilap-maroon-dark); font-size: 11px; letter-spacing: 0.3px;">
+                    PUP Lagoon Food Hub
+                </span>
+            </div>
 
-        <p class="fw-semibold small text-uppercase mb-4" style="color: #4a3535; letter-spacing: 0.5px;">
-            Explore the Lagoon and discover new food stalls
-        </p>
+            <h1 class="font-display display-5 m-0" style="color: var(--lagilap-maroon);">
+                WELCOME TO LAGILAP
+            </h1>
 
-        <div class="d-grid gap-3 mb-3">
-            <a asp-area="Identity" asp-page="/Account/Login" class="btn btn-lagilap shadow-sm">
-                Sign In
-            </a>
-            <a asp-controller="Map" asp-action="LagoonMap" class="btn btn-lagilap shadow-sm">
-                Continue as Guest
+            <p class="mb-0" style="color: var(--lagilap-muted); max-width: 690px;">
+                Explore the Lagoon, browse permanent food stalls and daily Student Latag, and schedule your pickup order between classes.
+            </p>
+
+            <!-- Search Form -->
+            <form asp-controller="Stalls" asp-action="Index" method="get" class="row g-2 align-items-center pt-1">
+                <div class="col-12 col-md">
+                    <input type="search" name="search"
+                           class="form-control rounded-pill px-4 py-2"
+                           style="background: var(--lagilap-cream-soft); border: 1px solid var(--lagilap-border); height: 46px;"
+                           placeholder="Search food stalls, sisig, halo-halo, or student latag..." />
+                </div>
+                <div class="col-12 col-md-auto">
+                    <button type="submit" class="btn lagilap-btn-primary rounded-pill px-4 fw-semibold w-100" style="height: 46px;">
+                        Find Food
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Lagoon Hero Banner Slot -->
+        <div class="rounded-4 d-flex flex-column justify-content-center align-items-center text-center p-4"
+             style="min-height: 240px; background: linear-gradient(159deg, #F6F4E9 0%, rgba(255, 237, 236, 0.40) 100%); border: 1px solid var(--lagilap-border);">
+            <img src="~/images/logolagoon.png" alt="PUP Lagoon Food Hub" class="img-fluid mb-2" style="max-height: 96px;" />
+            <span class="small fw-semibold" style="color: var(--lagilap-muted);">PUP Lagoon Food Hub &amp; Student Latag</span>
+        </div>
+    </section>
+
+    <!-- Quick Action Cards -->
+    <section class="row g-3">
+        <div class="col-md-4">
+            <a asp-controller="Stalls" asp-action="Index" class="text-decoration-none">
+                <div class="lagilap-card p-4 h-100 d-flex align-items-center gap-3">
+                    <div class="rounded-4 d-flex align-items-center justify-content-center flex-shrink-0 fw-bold"
+                         style="width: 56px; height: 56px; background: #FFEDEC; color: var(--lagilap-maroon);">
+                        FS
+                    </div>
+                    <div>
+                        <h2 class="h6 fw-semibold mb-1" style="color: var(--lagilap-maroon);">Browse Food Stalls</h2>
+                        <p class="small mb-0" style="color: var(--lagilap-muted);">View menus, prices, and stall reviews.</p>
+                    </div>
+                </div>
             </a>
         </div>
 
-        <div class="d-flex flex-column gap-1 mt-2">
-            <a asp-area="Identity" asp-page="/Account/Register" class="small fw-semibold text-decoration-underline" style="color: var(--lagilap-maroon);">
-                CREATE ACCOUNT
-            </a>
-            <a asp-controller="Map" asp-action="LagoonMap" class="small fw-bold text-uppercase text-decoration-none mt-1" style="color: var(--lagilap-maroon);">
-                FOOD STALLS &amp; MAP
+        <div class="col-md-4">
+            <a asp-controller="Map" asp-action="LagoonMap" class="text-decoration-none">
+                <div class="lagilap-card p-4 h-100 d-flex align-items-center gap-3">
+                    <div class="rounded-4 d-flex align-items-center justify-content-center flex-shrink-0 fw-bold"
+                         style="width: 56px; height: 56px; background: #FFEDEC; color: var(--lagilap-maroon);">
+                        LM
+                    </div>
+                    <div>
+                        <h2 class="h6 fw-semibold mb-1" style="color: var(--lagilap-maroon);">Explore Lagoon Map</h2>
+                        <p class="small mb-0" style="color: var(--lagilap-muted);">Locate stalls and pop-up tables around the Lagoon.</p>
+                    </div>
+                </div>
             </a>
         </div>
-    </div>
 
-    <!-- Bottom Gold & Maroon Ribbon Wave -->
-    <svg class="lagilap-wave-footer" viewBox="0 0 1440 120" preserveAspectRatio="none">
-        <path d="M0,45 C420,120 980,10 1440,65 L1440,120 L0,120 Z" fill="#e5a91a"></path>
-        <path d="M0,75 C480,130 1020,30 1440,40 L1440,120 L0,120 Z" fill="#7a1219"></path>
-    </svg>
-</section>
+        <div class="col-md-4">
+            <a asp-controller="Latag" asp-action="Index" class="text-decoration-none">
+                <div class="lagilap-card p-4 h-100 d-flex align-items-center gap-3">
+                    <div class="rounded-4 d-flex align-items-center justify-content-center flex-shrink-0 fw-bold"
+                         style="width: 56px; height: 56px; background: #FFEED8; color: #412D00;">
+                        SL
+                    </div>
+                    <div>
+                        <h2 class="h6 fw-semibold mb-1" style="color: var(--lagilap-maroon);">Daily Student Latag</h2>
+                        <p class="small mb-0" style="color: var(--lagilap-muted);">Post or discover student-made snacks today.</p>
+                    </div>
+                </div>
+            </a>
+        </div>
+    </section>
+
+    <!-- Featured Lagoon Stalls -->
+    <section class="d-flex flex-column gap-3">
+        <div class="d-flex justify-content-between align-items-center">
+            <h2 class="font-display h4 m-0" style="color: var(--lagilap-ink);">Featured Lagoon Stalls</h2>
+            <a asp-controller="Stalls" asp-action="Index" class="small fw-semibold text-decoration-none" style="color: var(--lagilap-maroon);">
+                View all stalls &rarr;
+            </a>
+        </div>
+
+        <div class="row g-4">
+            <!-- Card 1 -->
+            <div class="col-md-4">
+                <div class="lagilap-card overflow-hidden h-100 d-flex flex-column rounded-4">
+                    <div class="d-flex align-items-center justify-content-center" style="height: 176px; background: #F0EEE3; color: var(--lagilap-muted);">
+                        <span class="small fw-semibold">Stall #04 Photo</span>
+                    </div>
+                    <div class="p-3 d-flex flex-column gap-2 flex-grow-1">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <h3 class="h6 fw-semibold mb-0" style="color: var(--lagilap-ink);">Ate Nena's Sisig Hub</h3>
+                            <span class="badge rounded-pill px-2 py-1 fw-semibold" style="background: #D9F5E5; color: #0D3D24; font-size: 11px;">Open</span>
+                        </div>
+                        <p class="small mb-2" style="color: var(--lagilap-muted);">Lagoon Stall #04 &middot; Rice Meals &amp; Sizzlers</p>
+                        <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center" style="border-color: var(--lagilap-border) !important;">
+                            <span class="font-mono-code small fw-medium" style="color: var(--lagilap-maroon);">From &#8369;75.00</span>
+                            <a asp-controller="Stalls" asp-action="Index" class="btn btn-sm lagilap-btn-primary rounded-pill px-3 fw-semibold">
+                                View Menu
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 2 -->
+            <div class="col-md-4">
+                <div class="lagilap-card overflow-hidden h-100 d-flex flex-column rounded-4">
+                    <div class="d-flex align-items-center justify-content-center" style="height: 176px; background: #F0EEE3; color: var(--lagilap-muted);">
+                        <span class="small fw-semibold">Stall #11 Photo</span>
+                    </div>
+                    <div class="p-3 d-flex flex-column gap-2 flex-grow-1">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <h3 class="h6 fw-semibold mb-0" style="color: var(--lagilap-ink);">Kuya Ben's Coolers</h3>
+                            <span class="badge rounded-pill px-2 py-1 fw-semibold" style="background: #D9F5E5; color: #0D3D24; font-size: 11px;">Open</span>
+                        </div>
+                        <p class="small mb-2" style="color: var(--lagilap-muted);">Lagoon Stall #11 &middot; Halo-Halo &amp; Shakes</p>
+                        <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center" style="border-color: var(--lagilap-border) !important;">
+                            <span class="font-mono-code small fw-medium" style="color: var(--lagilap-maroon);">From &#8369;45.00</span>
+                            <a asp-controller="Stalls" asp-action="Index" class="btn btn-sm lagilap-btn-primary rounded-pill px-3 fw-semibold">
+                                View Menu
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 3 -->
+            <div class="col-md-4">
+                <div class="lagilap-card overflow-hidden h-100 d-flex flex-column rounded-4">
+                    <div class="d-flex align-items-center justify-content-center" style="height: 176px; background: #F0EEE3; color: var(--lagilap-maroon);">
+                        <span class="small fw-semibold">Daily Student Latag</span>
+                    </div>
+                    <div class="p-3 d-flex flex-column gap-2 flex-grow-1">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <h3 class="h6 fw-semibold mb-0" style="color: var(--lagilap-ink);">BSA Graham Balls Latag</h3>
+                            <span class="badge rounded-pill px-2 py-1 fw-semibold" style="background: #FFEED8; color: #412D00; font-size: 11px;">Student Latag</span>
+                        </div>
+                        <p class="small mb-2" style="color: var(--lagilap-muted);">Near North Bench &middot; Until 4:00 PM</p>
+                        <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center" style="border-color: var(--lagilap-border) !important;">
+                            <span class="font-mono-code small fw-medium" style="color: var(--lagilap-maroon);">From &#8369;25.00</span>
+                            <a asp-controller="Latag" asp-action="Index" class="btn btn-sm lagilap-btn-primary rounded-pill px-3 fw-semibold">
+                                View Menu
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>

@@ -7,47 +7,88 @@
     <script type="importmap"></script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
-    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-    
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+    <link href="https://fonts.googleapis.com/css2?family=Alatsi&family=Instrument+Sans:wght@400;500;600;700&family=Source+Code+Pro:wght@500;600&display=swap" rel="stylesheet" />
+
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/LaGilap.styles.css" asp-append-version="true" />
 </head>
-<body>
-    <header>
-        <nav class="navbar lagilap-navbar py-2">
-            <div class="container d-flex align-items-center justify-content-end position-relative" style="min-height: 52px;">
-                <!-- Center: LAGILAP Title -->
-                <a class="navbar-brand lagilap-display fw-bold fs-3 m-0 position-absolute start-50 translate-middle-x"
-                   asp-area="" asp-controller="Home" asp-action="Index">
-                    LAGILAP
-                </a>
+<body class="lagilap-body">
+    <header class="bg-white border-bottom sticky-top" style="border-color: var(--lagilap-border) !important;">
+        <nav class="navbar navbar-expand-lg container py-2">
+            <a class="navbar-brand font-display fs-4 text-decoration-none d-flex align-items-center gap-2"
+               style="color: var(--lagilap-maroon);" asp-area="" asp-controller="Home" asp-action="Index">
+                <img src="~/images/logolagoon.png" alt="Lagilap Logo" class="lagilap-avatar-logo" style="width: 36px; height: 36px; object-fit: cover; border-radius: 50%;" />
+                <span>LAGILAP</span>
+            </a>
 
-                <!-- Upper Right: Circular Gold-Bordered Logo -->
-                <a asp-area="" asp-controller="Home" asp-action="Index" class="text-decoration-none">
-                    <img src="~/images/logolagoon.png" alt="Lagilap Logo" class="lagilap-avatar-logo" />
-                </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#lagilapNavbar"
+                    aria-controls="lagilapNavbar" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div class="collapse navbar-collapse" id="lagilapNavbar">
+                <ul class="navbar-nav mx-auto gap-lg-3">
+                    <li class="nav-item">
+                        <a class="nav-link lagilap-nav-link fw-semibold" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link lagilap-nav-link fw-semibold" asp-area="" asp-controller="Stalls" asp-action="Index">Food Stalls</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link lagilap-nav-link fw-semibold" asp-area="" asp-controller="Map" asp-action="Index">Lagoon Map</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link lagilap-nav-link fw-semibold" asp-area="" asp-controller="Latag" asp-action="Index">Student Latag</a>
+                    </li>
+                </ul>
+
+                <div class="d-flex align-items-center gap-2">
+                    <a class="btn btn-sm rounded-pill px-3 fw-semibold"
+                       style="background: var(--lagilap-cream-soft); border: 1px solid var(--lagilap-border);"
+                       asp-area="" asp-controller="Cart" asp-action="Index">
+                        Cart
+                    </a>
+                    <partial name="_LoginPartial" />
+                </div>
             </div>
         </nav>
     </header>
 
-    <main role="main">
+    <main role="main" class="container py-4">
         @RenderBody()
     </main>
 
-        <!-- Keep your existing <footer> and <script> tags below this -->
-       
-   
+    <div id="lagilap-loading-overlay" aria-hidden="true">
+        <div class="lagilap-card p-4 text-center">
+            <div class="lagilap-spinner-ring mx-auto mb-3"></div>
+            <div class="font-display fs-5" style="color: var(--lagilap-maroon);">LAGILAP</div>
+            <div class="small" style="color: var(--lagilap-muted);">Just a moment — getting things ready.</div>
+        </div>
+    </div>
 
     <footer class="border-top footer text-muted">
         <div class="container">
             &copy; 2026 - LaGilap - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
         </div>
     </footer>
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script>
+        (function() {
+            const overlay = document.getElementById('lagilap-loading-overlay');
+            if (!overlay) return;
+            document.addEventListener('submit', function() {
+                overlay.classList.add('is-active');
+            });
+            window.addEventListener('pageshow', function() {
+                overlay.classList.remove('is-active');
+            });
+        })();
+    </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
