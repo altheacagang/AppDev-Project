@@ -1,4 +1,4 @@
-﻿using LaGilap.Models; 
+﻿using LaGilap.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
@@ -67,7 +67,7 @@ namespace LaGilap.Controllers
                 }
             }
 
-            await _signInManager.SignInAsync(user, isPersistent: false);
+                await _signInManager.SignInAsync(user, isPersistent: false);
 
             if (SelectedRole == "Owner")
             {
@@ -120,8 +120,8 @@ namespace LaGilap.Controllers
                 return RedirectToAction("Index", "Owner");
             }
 
-            return RedirectToAction("Index", "Home");
-        }
+                return RedirectToAction("Index", "Home");
+            }
 
         [HttpGet]
         public async Task<IActionResult> Verification()

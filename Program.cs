@@ -44,7 +44,7 @@ namespace LaGilap
             }
 
             app.UseHttpsRedirection();
-            app.UseRouting();
+                app.UseRouting();
 
             app.UseAuthorization();
 
