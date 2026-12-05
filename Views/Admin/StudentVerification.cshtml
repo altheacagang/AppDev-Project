@@ -1,0 +1,116 @@
+﻿@{
+    ViewData["Title"] = "Student Verifications";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+}
+
+<section>
+    <h1 class="admin-title">Student Verification Requests</h1>
+    <p class="admin-subtitle">Review submitted Student IDs and update account verification status to Approved or Rejected.</p>
+</section>
+
+<section class="stat-grid">
+    <div class="stat-card">
+        <span class="stat-label">Pending Review</span>
+        <span class="stat-value pending">14</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-label">Approved Accounts</span>
+        <span class="stat-value approved">312</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-label">Rejected</span>
+        <span class="stat-value rejected">9</span>
+    </div>
+</section>
+
+<section class="verify-table-wrap">
+    <table class="verify-table">
+        <thead>
+            <tr>
+                <th style="width:22%">Student Name</th>
+                <th style="width:21%">Student ID Number</th>
+                <th style="width:19%">Submitted ID</th>
+                <th style="width:15%">Status</th>
+                <th class="text-end">Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr data-status="Pending">
+                <td class="student-name">Marco Reyes</td>
+                <td class="student-id font-mono-code">2023-04192-MN-0</td>
+                <td>
+                    <button type="button" class="view-id-btn">
+                        <i class="bi bi-person-vcard"></i><span>View ID Photo</span>
+                    </button>
+                </td>
+                <td><span class="status-badge pending">Pending</span></td>
+                <td class="text-end">
+                    <div class="action-cell">
+                        <button type="button" class="pill-btn approve js-approve-btn">Approve</button>
+                        <button type="button" class="pill-btn reject js-reject-btn">Reject</button>
+                    </div>
+                </td>
+            </tr>
+
+            <tr data-status="Approved">
+                <td class="student-name">Camille Bautista</td>
+                <td class="student-id font-mono-code">2022-11840-MN-0</td>
+                <td>
+                    <button type="button" class="view-id-btn">
+                        <i class="bi bi-person-vcard"></i><span>View ID Photo</span>
+                    </button>
+                </td>
+                <td><span class="status-badge approved">Approved</span></td>
+                <td class="text-end"><span class="action-muted">Verified</span></td>
+            </tr>
+
+            <tr data-status="Rejected">
+                <td class="student-name">Jeric Villanueva</td>
+                <td class="student-id font-mono-code">2024-00921-MN-0</td>
+                <td>
+                    <button type="button" class="view-id-btn">
+                        <i class="bi bi-person-vcard"></i><span>View ID Photo</span>
+                    </button>
+                </td>
+                <td><span class="status-badge rejected">Rejected</span></td>
+                <td class="text-end">
+                    <div class="action-cell">
+                        <button type="button" class="pill-btn rereview js-rereview-btn">Re-review</button>
+                    </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+
+@section Scripts {
+    <script>
+        (function() {
+            function setStatus(row, status) {
+                var cls = status.toLowerCase();
+                row.dataset.status = status;
+                row.querySelector('.status-badge').className = 'status-badge ' + cls;
+                row.querySelector('.status-badge').textContent = status;
+
+                var cell = row.querySelector('.text-end');
+                if (status === 'Approved') {
+                    cell.innerHTML = '<span class="action-muted">Verified</span>';
+                } else if (status === 'Rejected') {
+                    cell.innerHTML = '<div class="action-cell"><button type="button" class="pill-btn rereview js-rereview-btn">Re-review</button></div>';
+                } else {
+                    cell.innerHTML = '<div class="action-cell">' +
+                        '<button type="button" class="pill-btn approve js-approve-btn">Approve</button>' +
+                        '<button type="button" class="pill-btn reject js-reject-btn">Reject</button></div>';
+                }
+            }
+
+            document.addEventListener('click', function(e) {
+                var row = e.target.closest('tr[data-status]');
+                if (!row) return;
+                if (e.target.closest('.js-approve-btn')) setStatus(row, 'Approved');
+                if (e.target.closest('.js-reject-btn')) setStatus(row, 'Rejected');
+                if (e.target.closest('.js-rereview-btn')) setStatus(row, 'Pending');
+            });
+        })();
+    </script>
+}

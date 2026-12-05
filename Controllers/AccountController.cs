@@ -21,38 +21,120 @@ namespace LaGilap.Controllers
         [HttpGet]
         public IActionResult Register() => View();
 
-        [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> Register(RegisterViewModel model)
+        [HttpPost]
+        public async Task<IActionResult> Register(
+            string SelectedRole,
+            string FullName,
+            string Email,
+            string Password,
+            string ConfirmPassword,
+            string? StudentNumber,
+            string? StallName)
         {
-            if (!ModelState.IsValid) return View(model);
-
-            // Only Student or Owner can self-register. Never Admin.
-            if (model.Role != "Student" && model.Role != "Owner")
+            if (string.IsNullOrWhiteSpace(Email) || string.IsNullOrWhiteSpace(Password))
             {
-                ModelState.AddModelError(nameof(model.Role), "Invalid role selected.");
-                return View(model);
+                return View();
+            }
+
+            if (Password != ConfirmPassword)
+            {
+                ModelState.AddModelError(string.Empty, "Passwords do not match.");
+                return View();
             }
 
             var user = new ApplicationUser
             {
-                UserName = model.Email,
-                Email = model.Email,
-                FullName = model.FullName,
-                ContactNumber = model.ContactNumber,
-                EmailConfirmed = true
+                UserName = Email,
+                Email = Email
             };
 
-            var result = await _userManager.CreateAsync(user, model.Password);
-            if (result.Succeeded)
+            var createResult = await _userManager.CreateAsync(user, Password);
+            if (!createResult.Succeeded)
             {
-                await _userManager.AddToRoleAsync(user, model.Role);
+                foreach (var error in createResult.Errors)
+                {
+                    ModelState.AddModelError(string.Empty, error.Description);
+                }
+                return View();
+            }
+
+            if (!string.IsNullOrWhiteSpace(SelectedRole) &&
+                await _userManager.IsInRoleAsync(user, SelectedRole) == false)
+            {
+              
+                if (SelectedRole is "Student" or "Owner" or "Latag")
+                {
+                    await _userManager.AddToRoleAsync(user, SelectedRole);
+                }
+            }
+
                 await _signInManager.SignInAsync(user, isPersistent: false);
+
+            if (SelectedRole == "Owner")
+            {
+                return RedirectToAction("Index", "Owner");
+            }
+
+            if (SelectedRole == "Student")
+            {
+                return RedirectToAction("Verification", "Account");
+            }
+
+            return RedirectToAction("Index", "Home");
+        }
+
+        [HttpGet]
+        public IActionResult Login() => View();
+
+        [HttpPost]
+        public async Task<IActionResult> Login(string Email, string Password, string? AdminKeyCode, bool RememberMe = false)
+        {
+            if (string.IsNullOrWhiteSpace(Email) || string.IsNullOrWhiteSpace(Password))
+            {
+                return View();
+            }
+
+            var signInResult = await _signInManager.PasswordSignInAsync(
+                Email,
+                Password,
+                isPersistent: RememberMe,
+                lockoutOnFailure: false);
+
+            if (!signInResult.Succeeded)
+            {
+                ModelState.AddModelError(string.Empty, "Invalid email or password.");
+                return View();
+            }
+
+            var user = await _userManager.FindByEmailAsync(Email);
+            var isAdmin = user != null && await _userManager.IsInRoleAsync(user, "Admin");
+
+            if (isAdmin ||
+                !string.IsNullOrWhiteSpace(AdminKeyCode) ||
+                Email.Contains("admin", StringComparison.OrdinalIgnoreCase))
+            {
+                return RedirectToAction("StudentVerifications", "Admin");
+            }
+
+            if (user != null && await _userManager.IsInRoleAsync(user, "Owner"))
+            {
+                return RedirectToAction("Index", "Owner");
+            }
+
                 return RedirectToAction("Index", "Home");
             }
 
-            foreach (var error in result.Errors)
-                ModelState.AddModelError(string.Empty, error.Description);
-            return View(model);
+        [HttpGet]
+        public async Task<IActionResult> Verification()
+        {
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                var user = await _userManager.GetUserAsync(User);
+                ViewBag.UserEmail = user?.Email;
+                ViewBag.UserName = user?.UserName;
+            }
+
+            return View();
         }
 
         // ---------- Login ----------

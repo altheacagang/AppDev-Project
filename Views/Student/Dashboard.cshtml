@@ -1,0 +1,513 @@
+﻿@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Student Dashboard";
+    var welcomeName = ViewBag.WelcomeName as string ?? "lorem ipsum yadayada";
+}
+
+<div class="d-flex flex-column flex-lg-row rounded-4 overflow-hidden shadow-sm my-3"
+     style="background: linear-gradient(0deg, #FCFAEE 0%, #FCFAEE 100%), #FCFAEE; border: 1px solid #DEC0BE; min-height: 920px;">
+    <!-- Sidebar -->
+    <aside class="p-3 d-flex flex-column justify-content-between flex-shrink-0"
+           style="width: 100%; max-width: 240px; background: #FFFFFF; border-right: 1px solid #DEC0BE;">
+        <div class="d-flex flex-column gap-4">
+            <div class="d-flex align-items-center gap-2 px-2 pt-2">
+                <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                     style="width: 32px; height: 32px; background: #74121D;">
+                    <span class="rounded-1" style="width: 14px; height: 14px; background: #FFFFFF; display: inline-block;"></span>
+                </div>
+                <div>
+                    <div class="font-display" style="color: #74121D; font-size: 20px; line-height: 26px;">LAGILAP</div>
+                    <div style="color: #574241; font-size: 12px; line-height: 16px; letter-spacing: 0.10px;">Student Portal</div>
+                </div>
+            </div>
+
+            <nav class="d-flex flex-column gap-1" aria-label="Student Dashboard Navigation">
+                <button type="button" data-tab="orders-menu"
+                        class="btn w-100 d-flex align-items-center gap-2 px-3 py-2 rounded-4 border-0 text-start fw-semibold student-nav-btn active"
+                        style="background: #FFEDEC; color: #410008; font-size: 14px; line-height: 20px; letter-spacing: 0.25px;">
+                    <span class="rounded-1 flex-shrink-0" style="width: 16px; height: 16px; background: #410008;"></span>
+                    <span>Orders &amp; Menu</span>
+                </button>
+                <button type="button" data-tab="stall-info"
+                        class="btn w-100 d-flex align-items-center gap-2 px-3 py-2 rounded-4 border-0 text-start fw-semibold student-nav-btn"
+                        style="background: transparent; color: #574241; font-size: 14px; line-height: 20px; letter-spacing: 0.25px;">
+                    <span class="rounded-1 flex-shrink-0" style="width: 16px; height: 16px; background: #574241;"></span>
+                    <span>Stall Information</span>
+                </button>
+                <button type="button" data-tab="student-reviews"
+                        class="btn w-100 d-flex align-items-center gap-2 px-3 py-2 rounded-4 border-0 text-start fw-semibold student-nav-btn"
+                        style="background: transparent; color: #574241; font-size: 14px; line-height: 20px; letter-spacing: 0.25px;">
+                    <span class="rounded-1 flex-shrink-0" style="width: 16px; height: 16px; background: #574241;"></span>
+                    <span>Student Reviews</span>
+                </button>
+            </nav>
+        </div>
+
+        <a asp-controller="Home" asp-action="Index"
+           class="btn w-100 d-flex align-items-center gap-2 px-3 py-2 rounded-4 border-0 text-start fw-semibold text-decoration-none mt-4"
+           style="background: transparent; color: #574241; font-size: 14px; line-height: 20px; letter-spacing: 0.25px;">
+            <span class="rounded-1 flex-shrink-0" style="width: 16px; height: 16px; background: #574241;"></span>
+            <span>Log Out</span>
+        </a>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-grow-1 p-4 p-lg-5 d-flex flex-column gap-4" style="max-width: 1152px;">
+        <!-- Header -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="text-uppercase fw-semibold mb-1"
+                     style="color: #74121D; font-size: 11px; letter-spacing: 0.6px;">
+                    Welcome, @welcomeName
+                </div>
+                <h1 class="font-display m-0" style="color: #1B1C16; font-size: 32px; line-height: 38px;">
+                    Student Dashboard &mdash; PUP Lagoon
+                </h1>
+                <p class="m-0" style="color: #574241; font-size: 14px; line-height: 20px;">
+                    View pickup orders, update stall details, and manage menu items &amp; food availability.
+                </p>
+            </div>
+
+            <button type="button" id="student-open-add-item"
+                    class="btn rounded-pill px-4 py-2 d-inline-flex align-items-center gap-2 fw-semibold border-0"
+                    style="background: #74121D; color: #FFFFFF; font-size: 14px; line-height: 20px; letter-spacing: 0.25px;">
+                <span class="rounded-1" style="width: 14px; height: 14px; background: #FFFFFF; display: inline-block;"></span>
+                <span>Add Menu Item</span>
+            </button>
+        </div>
+
+        <!-- Summary Cards -->
+        <div class="row g-3">
+            <div class="col-md-4">
+                <div class="bg-white rounded-4 p-3 shadow-sm" style="border: 1px solid #DEC0BE;">
+                    <div class="fw-semibold" style="color: #574241; font-size: 12px; line-height: 16px; letter-spacing: 0.25px;">
+                        New Orders
+                    </div>
+                    <div id="student-stat-new" class="font-display mt-1"
+                         style="color: #74121D; font-size: 32px; line-height: 38px;">
+                        1
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="bg-white rounded-4 p-3 shadow-sm" style="border: 1px solid #DEC0BE;">
+                    <div class="fw-semibold" style="color: #574241; font-size: 12px; line-height: 16px; letter-spacing: 0.25px;">
+                        Preparing / Active
+                    </div>
+                    <div id="student-stat-active" class="font-display mt-1"
+                         style="color: #9A5B00; font-size: 32px; line-height: 38px;">
+                        1
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="bg-white rounded-4 p-3 shadow-sm" style="border: 1px solid #DEC0BE;">
+                    <div class="fw-semibold" style="color: #574241; font-size: 12px; line-height: 16px; letter-spacing: 0.25px;">
+                        Ready / Completed
+                    </div>
+                    <div id="student-stat-ready" class="font-display mt-1"
+                         style="color: #1B6B43; font-size: 32px; line-height: 38px;">
+                        1
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 1: Orders & Menu -->
+        <div id="tab-orders-menu" class="d-flex flex-column gap-4 student-tab-panel">
+            <!-- Add / Edit Item Panel -->
+            <div id="student-item-form-card" class="bg-white rounded-4 p-4 shadow-sm d-none"
+                 style="border: 1px solid #DEC0BE;">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 id="student-form-title" class="font-display h5 m-0" style="color: #1B1C16;">Add Item to Sell</h2>
+                    <button type="button" id="student-cancel-item" class="btn btn-sm rounded-pill px-3 fw-semibold"
+                            style="background: #F6F4E9; color: #1B1C16; border: 1px solid #DEC0BE;">
+                        Close
+                    </button>
+                </div>
+
+                <form id="student-menu-form" class="row g-3">
+                    <input type="hidden" id="student-edit-index" value="" />
+                    <div class="col-md-5">
+                        <label for="student-dish-name" class="form-label small fw-semibold">Dish / Item Name</label>
+                        <input id="student-dish-name" type="text" class="form-control rounded-3 px-3 py-2"
+                               style="background: #F6F4E9; border: 1px solid #DEC0BE;"
+                               placeholder="e.g., Cheesy Baked Macaroni" required />
+                    </div>
+                    <div class="col-md-3">
+                        <label for="student-dish-category" class="form-label small fw-semibold">Category</label>
+                        <input id="student-dish-category" type="text" class="form-control rounded-3 px-3 py-2"
+                               style="background: #F6F4E9; border: 1px solid #DEC0BE;"
+                               placeholder="Rice Meals / Snacks" required />
+                    </div>
+                    <div class="col-md-2">
+                        <label for="student-dish-price" class="form-label small fw-semibold">Price (₱)</label>
+                        <input id="student-dish-price" type="number" step="0.01" min="1"
+                               class="form-control font-mono-code rounded-3 px-3 py-2"
+                               style="background: #F6F4E9; border: 1px solid #DEC0BE;"
+                               placeholder="65.00" required />
+                    </div>
+                    <div class="col-md-2">
+                        <label for="student-dish-status" class="form-label small fw-semibold">Availability</label>
+                        <select id="student-dish-status" class="form-select rounded-3 px-3 py-2"
+                                style="background: #F6F4E9; border: 1px solid #DEC0BE;">
+                            <option value="Available" selected>Available</option>
+                            <option value="Sold Out">Sold Out</option>
+                        </select>
+                    </div>
+                    <div class="col-12 d-flex justify-content-end gap-2">
+                        <button type="submit" class="btn rounded-pill px-4 py-2 fw-semibold border-0"
+                                style="background: #74121D; color: #FFFFFF; font-size: 13px;">
+                            Save Item
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Incoming / Pickup Orders -->
+            <div class="d-flex flex-column gap-2">
+                <h2 class="font-display m-0" style="color: #1B1C16; font-size: 24px; line-height: 30px;">
+                    Pickup Orders
+                </h2>
+                <div class="bg-white rounded-4 overflow-hidden shadow-sm" style="border: 1px solid #DEC0BE;">
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0" id="student-orders-table">
+                            <thead style="background: #F6F4E9; border-bottom: 1px solid #DEC0BE;">
+                                <tr style="color: #574241; font-size: 12px; letter-spacing: 0.25px;">
+                                    <th class="px-3 py-3 fw-semibold">Order ID</th>
+                                    <th class="px-3 py-3 fw-semibold">Student / Stall</th>
+                                    <th class="px-3 py-3 fw-semibold">Items</th>
+                                    <th class="px-3 py-3 fw-semibold">Pickup</th>
+                                    <th class="px-3 py-3 fw-semibold">Status</th>
+                                    <th class="px-3 py-3 fw-semibold text-end">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr data-order-status="New Order" style="border-top: 1px solid #DEC0BE;">
+                                    <td class="px-3 py-3 font-mono-code" style="color: #1B1C16; font-size: 13px;">#ORD-1042</td>
+                                    <td class="px-3 py-3" style="color: #1B1C16; font-size: 14px;">Marco Reyes</td>
+                                    <td class="px-3 py-3" style="color: #574241; font-size: 14px;">1x Pork Sisig, 1x Gulaman</td>
+                                    <td class="px-3 py-3 font-mono-code" style="color: #1B1C16; font-size: 13px;">12:15 PM</td>
+                                    <td class="px-3 py-3">
+                                        <span class="order-badge rounded-pill px-3 py-1 fw-semibold d-inline-block"
+                                              style="background: #FFEED8; color: #412D00; font-size: 11px; letter-spacing: 0.30px;">
+                                            New Order
+                                        </span>
+                                    </td>
+                                    <td class="px-3 py-3 text-end order-actions">
+                                        <div class="d-inline-flex gap-1">
+                                            <button type="button" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold border-0 js-accept-order"
+                                                    style="background: #74121D; color: #FFFFFF; font-size: 11px; letter-spacing: 0.30px;">
+                                                Accept
+                                            </button>
+                                            <button type="button" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold border-0 js-reject-order"
+                                                    style="background: #FFDAD6; color: #410002; font-size: 11px; letter-spacing: 0.30px;">
+                                                Reject
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr data-order-status="Ready" style="border-top: 1px solid #DEC0BE;">
+                                    <td class="px-3 py-3 font-mono-code" style="color: #1B1C16; font-size: 13px;">#ORD-1041</td>
+                                    <td class="px-3 py-3" style="color: #1B1C16; font-size: 14px;">Alyssa Santos</td>
+                                    <td class="px-3 py-3" style="color: #574241; font-size: 14px;">2x Tofu Sisig Meal</td>
+                                    <td class="px-3 py-3 font-mono-code" style="color: #1B1C16; font-size: 13px;">12:00 PM</td>
+                                    <td class="px-3 py-3">
+                                        <span class="order-badge rounded-pill px-3 py-1 fw-semibold d-inline-block"
+                                              style="background: #D9F5E5; color: #0D3D24; font-size: 11px; letter-spacing: 0.30px;">
+                                            Ready
+                                        </span>
+                                    </td>
+                                    <td class="px-3 py-3 text-end order-actions">
+                                        <button type="button" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold js-complete-order"
+                                                style="background: #F6F4E9; color: #1B1C16; border: 1px solid #DEC0BE; font-size: 11px; letter-spacing: 0.30px;">
+                                            Mark Completed
+                                        </button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Menu & Availability (CRUD) -->
+            <div class="d-flex flex-column gap-2">
+                <h2 class="font-display m-0" style="color: #1B1C16; font-size: 24px; line-height: 30px;">
+                    Menu &amp; Availability (CRUD)
+                </h2>
+                <div class="bg-white rounded-4 overflow-hidden shadow-sm" style="border: 1px solid #DEC0BE;">
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0" id="student-menu-table">
+                            <thead style="background: #F6F4E9; border-bottom: 1px solid #DEC0BE;">
+                                <tr style="color: #574241; font-size: 12px; letter-spacing: 0.25px;">
+                                    <th class="px-3 py-3 fw-semibold">Dish Name</th>
+                                    <th class="px-3 py-3 fw-semibold">Category</th>
+                                    <th class="px-3 py-3 fw-semibold">Price</th>
+                                    <th class="px-3 py-3 fw-semibold">Availability</th>
+                                    <th class="px-3 py-3 fw-semibold text-end">Manage</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr style="border-top: 1px solid #DEC0BE;">
+                                    <td class="px-3 py-3 fw-semibold dish-name" style="color: #1B1C16; font-size: 16px;">Classic Pork Sisig w/ Rice</td>
+                                    <td class="px-3 py-3 dish-category" style="color: #574241; font-size: 14px;">Rice Meals</td>
+                                    <td class="px-3 py-3 font-mono-code dish-price" style="color: #74121D; font-size: 13px;">₱85.00</td>
+                                    <td class="px-3 py-3">
+                                        <span class="dish-status rounded-pill px-3 py-1 fw-semibold d-inline-block"
+                                              style="background: #D9F5E5; color: #0D3D24; font-size: 11px; letter-spacing: 0.30px;">
+                                            Available
+                                        </span>
+                                    </td>
+                                    <td class="px-3 py-3 text-end">
+                                        <button type="button" class="btn btn-link p-0 me-2 text-decoration-none fw-semibold js-edit-dish"
+                                                style="color: #74121D; font-size: 12px;">
+                                            Edit
+                                        </button>
+                                        <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold js-delete-dish"
+                                                style="color: #BA1A1A; font-size: 12px;">
+                                            Delete
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr style="border-top: 1px solid #DEC0BE;">
+                                    <td class="px-3 py-3 fw-semibold dish-name" style="color: #1B1C16; font-size: 16px;">Tofu Sisig Budget Meal</td>
+                                    <td class="px-3 py-3 dish-category" style="color: #574241; font-size: 14px;">Rice Meals</td>
+                                    <td class="px-3 py-3 font-mono-code dish-price" style="color: #74121D; font-size: 13px;">₱75.00</td>
+                                    <td class="px-3 py-3">
+                                        <span class="dish-status rounded-pill px-3 py-1 fw-semibold d-inline-block"
+                                              style="background: #D9F5E5; color: #0D3D24; font-size: 11px; letter-spacing: 0.30px;">
+                                            Available
+                                        </span>
+                                    </td>
+                                    <td class="px-3 py-3 text-end">
+                                        <button type="button" class="btn btn-link p-0 me-2 text-decoration-none fw-semibold js-edit-dish"
+                                                style="color: #74121D; font-size: 12px;">
+                                            Edit
+                                        </button>
+                                        <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold js-delete-dish"
+                                                style="color: #BA1A1A; font-size: 12px;">
+                                            Delete
+                                        </button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 2: Stall Information (Functional Item / Stall Form) -->
+        <div id="tab-stall-info" class="bg-white rounded-4 p-4 shadow-sm d-none student-tab-panel"
+             style="border: 1px solid #DEC0BE;">
+            <h2 class="font-display h4 mb-1" style="color: #1B1C16;">Stall &amp; Selling Details</h2>
+            <p class="small mb-3" style="color: #574241;">
+                Update stall/spot information or input a specific item you want to sell today.
+            </p>
+            <form id="student-stall-info-form" class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Stall / Spot Name</label>
+                    <input type="text" id="stall-spot-input" class="form-control rounded-3 px-3 py-2"
+                           style="background: #F6F4E9; border: 1px solid #DEC0BE;"
+                           value="PUP Lagoon Student Corner" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Item to Sell Today</label>
+                    <input type="text" id="stall-sell-item-input" class="form-control rounded-3 px-3 py-2"
+                           style="background: #F6F4E9; border: 1px solid #DEC0BE;"
+                           placeholder="e.g., Mango Graham Cups" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Price (₱)</label>
+                    <input type="number" step="0.01" min="1" id="stall-sell-price-input"
+                           class="form-control font-mono-code rounded-3 px-3 py-2"
+                           style="background: #F6F4E9; border: 1px solid #DEC0BE;"
+                           placeholder="45.00" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Category</label>
+                    <input type="text" id="stall-sell-category-input" class="form-control rounded-3 px-3 py-2"
+                           style="background: #F6F4E9; border: 1px solid #DEC0BE;"
+                           value="Snacks" required />
+                </div>
+                <div class="col-12 d-flex align-items-center gap-3">
+                    <button type="submit" class="btn rounded-pill px-4 py-2 fw-semibold border-0"
+                            style="background: #74121D; color: #FFFFFF;">
+                        Add Item to Menu
+                    </button>
+                    <span id="stall-info-feedback" class="small fw-semibold" style="color: #1B6B43;"></span>
+                </div>
+            </form>
+        </div>
+
+        <!-- Tab 3: Student Reviews -->
+        <div id="tab-student-reviews" class="bg-white rounded-4 p-4 shadow-sm d-none student-tab-panel"
+             style="border: 1px solid #DEC0BE;">
+            <h2 class="font-display h4 mb-3" style="color: #1B1C16;">Student Reviews</h2>
+            <div class="d-flex flex-column gap-3">
+                <div class="p-3 rounded-3" style="background: #F6F4E9; border: 1px solid #DEC0BE;">
+                    <div class="d-flex justify-content-between">
+                        <span class="fw-semibold" style="color: #1B1C16;">Marco Reyes</span>
+                        <span class="font-mono-code small" style="color: #74121D;">5.0 ★</span>
+                    </div>
+                    <p class="small mb-0 mt-1" style="color: #574241;">Fast pickup right before our afternoon class at CEA.</p>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+@section Scripts {
+    <script>
+        (function() {
+            // Sidebar tab switching
+            const navBtns = document.querySelectorAll('.student-nav-btn');
+            const panels = document.querySelectorAll('.student-tab-panel');
+            navBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const targetId = 'tab-' + btn.dataset.tab;
+                    navBtns.forEach(b => {
+                        b.style.background = 'transparent';
+                        b.style.color = '#574241';
+                        b.querySelector('span').style.background = '#574241';
+                    });
+                    btn.style.background = '#FFEDEC';
+                    btn.style.color = '#410008';
+                    btn.querySelector('span').style.background = '#410008';
+
+                    panels.forEach(p => p.classList.toggle('d-none', p.id !== targetId));
+                });
+            });
+
+            // Menu CRUD + Add Item to Sell
+            const formCard = document.getElementById('student-item-form-card');
+            const openAddBtn = document.getElementById('student-open-add-item');
+            const cancelBtn = document.getElementById('student-cancel-item');
+            const menuForm = document.getElementById('student-menu-form');
+            const menuTbody = document.querySelector('#student-menu-table tbody');
+            const editIndexInput = document.getElementById('student-edit-index');
+            const formTitle = document.getElementById('student-form-title');
+
+            function appendDishRow(name, category, price, status, editRow = null) {
+                const formattedPrice = `₱${parseFloat(price || 0).toFixed(2)}`;
+                const badgeStyle = status === 'Available'
+                    ? 'background: #D9F5E5; color: #0D3D24;'
+                    : 'background: #FFDAD6; color: #410002;';
+
+                const tr = editRow || document.createElement('tr');
+                tr.style.borderTop = '1px solid #DEC0BE';
+                tr.innerHTML = `
+                            <td class="px-3 py-3 fw-semibold dish-name" style="color: #1B1C16; font-size: 16px;"></td>
+                            <td class="px-3 py-3 dish-category" style="color: #574241; font-size: 14px;"></td>
+                            <td class="px-3 py-3 font-mono-code dish-price" style="color: #74121D; font-size: 13px;"></td>
+                            <td class="px-3 py-3">
+                                <span class="dish-status rounded-pill px-3 py-1 fw-semibold d-inline-block"
+                                      style="${badgeStyle} font-size: 11px; letter-spacing: 0.30px;"></span>
+                            </td>
+                            <td class="px-3 py-3 text-end">
+                                <button type="button" class="btn btn-link p-0 me-2 text-decoration-none fw-semibold js-edit-dish"
+                                        style="color: #74121D; font-size: 12px;">Edit</button>
+                                <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold js-delete-dish"
+                                        style="color: #BA1A1A; font-size: 12px;">Delete</button>
+                            </td>`;
+                tr.querySelector('.dish-name').textContent = name;
+                tr.querySelector('.dish-category').textContent = category;
+                tr.querySelector('.dish-price').textContent = formattedPrice;
+                tr.querySelector('.dish-status').textContent = status;
+
+                if (!editRow) menuTbody.prepend(tr);
+            }
+
+            openAddBtn?.addEventListener('click', () => {
+                document.querySelector('[data-tab="orders-menu"]')?.click();
+                editIndexInput.value = '';
+                formTitle.textContent = 'Add Item to Sell';
+                menuForm.reset();
+                formCard.classList.remove('d-none');
+            });
+
+            cancelBtn?.addEventListener('click', () => formCard.classList.add('d-none'));
+
+            menuForm?.addEventListener('submit', e => {
+                e.preventDefault();
+                const name = document.getElementById('student-dish-name').value.trim();
+                const category = document.getElementById('student-dish-category').value.trim();
+                const price = document.getElementById('student-dish-price').value;
+                const status = document.getElementById('student-dish-status').value;
+                const idx = editIndexInput.value;
+
+                if (idx !== '') {
+                    const targetRow = menuTbody.rows[parseInt(idx, 10)];
+                    if (targetRow) appendDishRow(name, category, price, status, targetRow);
+                } else {
+                    appendDishRow(name, category, price, status);
+                }
+
+                formCard.classList.add('d-none');
+                menuForm.reset();
+            });
+
+            menuTbody?.addEventListener('click', e => {
+                const row = e.target.closest('tr');
+                if (!row) return;
+                if (e.target.closest('.js-delete-dish')) {
+                    row.remove();
+                } else if (e.target.closest('.js-edit-dish')) {
+                    const idx = Array.from(menuTbody.rows).indexOf(row);
+                    editIndexInput.value = idx;
+                    formTitle.textContent = 'Edit Item';
+                    document.getElementById('student-dish-name').value = row.querySelector('.dish-name').textContent;
+                    document.getElementById('student-dish-category').value = row.querySelector('.dish-category').textContent;
+                    document.getElementById('student-dish-price').value = row.querySelector('.dish-price').textContent.replace('₱', '');
+                    document.getElementById('student-dish-status').value = row.querySelector('.dish-status').textContent.trim();
+                    formCard.classList.remove('d-none');
+                }
+            });
+
+            // Stall Information tab item-to-sell form
+            const stallForm = document.getElementById('student-stall-info-form');
+            stallForm?.addEventListener('submit', e => {
+                e.preventDefault();
+                const itemName = document.getElementById('stall-sell-item-input').value.trim();
+                const itemPrice = document.getElementById('stall-sell-price-input').value;
+                const itemCategory = document.getElementById('stall-sell-category-input').value.trim();
+                if (!itemName) return;
+
+                appendDishRow(itemName, itemCategory || 'Snacks', itemPrice, 'Available');
+                document.getElementById('stall-info-feedback').textContent = `"${itemName}" added to Menu & Availability!`;
+                document.getElementById('stall-sell-item-input').value = '';
+                document.getElementById('stall-sell-price-input').value = '';
+            });
+
+            // Order status buttons
+            const ordersTable = document.getElementById('student-orders-table');
+            ordersTable?.addEventListener('click', e => {
+                const row = e.target.closest('tr[data-order-status]');
+                if (!row) return;
+                const badge = row.querySelector('.order-badge');
+                const actions = row.querySelector('.order-actions');
+
+                if (e.target.closest('.js-accept-order')) {
+                    row.dataset.orderStatus = 'Ready';
+                    badge.textContent = 'Ready';
+                    badge.style.background = '#D9F5E5';
+                    badge.style.color = '#0D3D24';
+                    actions.innerHTML = '<button type="button" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold js-complete-order" style="background: #F6F4E9; color: #1B1C16; border: 1px solid #DEC0BE; font-size: 11px;">Mark Completed</button>';
+                } else if (e.target.closest('.js-reject-order')) {
+                    row.dataset.orderStatus = 'Rejected';
+                    badge.textContent = 'Rejected';
+                    badge.style.background = '#FFDAD6';
+                    badge.style.color = '#410002';
+                    actions.innerHTML = '<span class="small" style="color: #574241;">Declined</span>';
+                } else if (e.target.closest('.js-complete-order')) {
+                    row.dataset.orderStatus = 'Completed';
+                    badge.textContent = 'Completed';
+                    badge.style.background = '#F6F4E9';
+                    badge.style.color = '#1B1C16';
+                    actions.innerHTML = '<span class="small" style="color: #574241;">Picked Up</span>';
+                }
+            });
+        })();
+    </script>
+}

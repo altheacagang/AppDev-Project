@@ -79,6 +79,7 @@ namespace LaGilap
             });
 
             app.UseRouting();
+                app.UseRouting();
 
             app.UseAuthentication();
             app.UseAuthorization();

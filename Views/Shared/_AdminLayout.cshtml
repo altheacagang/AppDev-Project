@@ -1,0 +1,57 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - LAGILAP Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Alatsi&family=Instrument+Sans:wght@400;500;600&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="lagilap-body">
+    @{
+        var current = ViewContext.RouteData.Values["action"]?.ToString();
+    }
+    <div class="admin-shell">
+        <aside class="admin-sidebar">
+            <div>
+                <div class="admin-brand">
+                    <div class="admin-brand-icon"><i class="bi bi-shield-check"></i></div>
+                    <div>
+                        <div class="admin-brand-name">LAGILAP</div>
+                        <div class="admin-brand-sub">Admin Portal</div>
+                    </div>
+                </div>
+
+                <nav class="admin-nav">
+                    <a class="admin-nav-link @(current == "StudentVerifications" ? "active" : "")"
+                       asp-controller="Admin" asp-action="StudentVerifications">
+                        <i class="bi bi-shield-check"></i> Student Verifications
+                    </a>
+                    <a class="admin-nav-link" href="#">
+                        <i class="bi bi-people"></i> Manage Accounts
+                    </a>
+                    <a class="admin-nav-link" href="#">
+                        <i class="bi bi-shop"></i> Lagoon Stalls
+                    </a>
+                </nav>
+            </div>
+
+            <a class="admin-nav-link" asp-controller="Account" asp-action="Logout">
+                <i class="bi bi-box-arrow-left"></i> Log Out
+            </a>
+        </aside>
+
+        <main class="admin-main">
+            @RenderBody()
+        </main>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

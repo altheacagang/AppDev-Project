@@ -6,48 +6,80 @@
     <title>@ViewData["Title"] - LaGilap</title>
     <script type="importmap"></script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+    <link href="https://fonts.googleapis.com/css2?family=Alatsi&family=Instrument+Sans:wght@400;500;600;700&family=Source+Code+Pro:wght@500;600&display=swap" rel="stylesheet" />
+
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/LaGilap.styles.css" asp-append-version="true" />
 </head>
-<body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">LaGilap</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li>
-                        @if (User.Identity?.IsAuthenticated == true && User.IsInRole("Student"))
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="Verification" asp-action="Upload">Verify ID</a>
-                            </li>
-                        }
-                        @if (User.Identity?.IsAuthenticated == true && User.IsInRole("Admin"))
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="Index">Admin Dashboard</a>
-                            </li>
-                        }
-                    </ul>
+<body class="lagilap-body">
+    <header class="bg-white border-bottom sticky-top" style="border-color: var(--lagilap-border) !important;">
+        <nav class="navbar navbar-expand-lg container py-2">
+            <a class="navbar-brand font-display fs-4 text-decoration-none d-flex align-items-center gap-2"
+               style="color: var(--lagilap-maroon);" asp-area="" asp-controller="Home" asp-action="Index">
+                <img src="~/images/logolagoon.png" alt="Lagilap Logo" class="lagilap-avatar-logo" style="width: 36px; height: 36px; object-fit: cover; border-radius: 50%;" />
+                <span>LAGILAP</span>
+            </a>
+
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#lagilapNavbar"
+                    aria-controls="lagilapNavbar" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div class="collapse navbar-collapse" id="lagilapNavbar">
+                <ul class="navbar-nav mx-auto gap-lg-3">
+                    <li class="nav-item">
+                        <a class="nav-link lagilap-nav-link fw-semibold" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link lagilap-nav-link fw-semibold" asp-area="" asp-controller="Stalls" asp-action="Index">Food Stalls</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link lagilap-nav-link fw-semibold" asp-area="" asp-controller="Map" asp-action="Index">Lagoon Map</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link lagilap-nav-link fw-semibold" asp-area="" asp-controller="Latag" asp-action="Index">Student Latag</a>
+                    </li>
+                </ul>
+
+                <div class="d-flex align-items-center gap-2">
+                    <a class="btn btn-sm rounded-pill px-3 fw-semibold"
+                       style="background: var(--lagilap-cream-soft); border: 1px solid var(--lagilap-border);"
+                       asp-area="" asp-controller="Cart" asp-action="Index">
+                        Cart
+                    </a>
                     <partial name="_LoginPartial" />
                 </div>
             </div>
         </nav>
     </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
+
+    <main role="main" class="container py-4">
+        @RenderBody()
+    </main>
+
+    <div id="lagilap-loading-overlay" class="lagilap-loading-backdrop d-none" aria-hidden="true">
+        <div class="lagilap-loading-card text-center">
+            <div class="fw-semibold text-uppercase"
+                 style="color: var(--lagilap-maroon); font-size: 12px; line-height: 18px; letter-spacing: 2px;">
+                LAGILAP
+            </div>
+
+            <div class="lagilap-pulse-loader mx-auto my-1" aria-hidden="true">
+                <div class="lagilap-pulse-ring"></div>
+                <div class="lagilap-pulse-dot"></div>
+            </div>
+
+            <div class="fw-semibold"
+                 style="color: var(--lagilap-maroon); font-size: 16px; line-height: 22px;">
+                Loading Lagoon stalls...
+            </div>
+            <div style="color: var(--lagilap-maroon); font-size: 12px; line-height: 18px;">
+                Just a moment &mdash; getting things ready.
+            </div>
+        </div>
     </div>
 
     <footer class="border-top footer text-muted">
@@ -55,9 +87,22 @@
             &copy; 2026 - LaGilap - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
         </div>
     </footer>
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script>
+        (function() {
+            const overlay = document.getElementById('lagilap-loading-overlay');
+            if (!overlay) return;
+            document.addEventListener('submit', function() {
+                overlay.classList.add('is-active');
+            });
+            window.addEventListener('pageshow', function() {
+                overlay.classList.remove('is-active');
+            });
+        })();
+    </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
