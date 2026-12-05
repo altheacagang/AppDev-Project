@@ -2,6 +2,7 @@ using LaGilap.Models;
 using LaGilap.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 
 namespace LaGilap
 {
@@ -22,6 +23,22 @@ namespace LaGilap
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<ApplicationDbContext>();
 
+            // NEW: send users to own login and access denied pages
+            builder.Services.ConfigureApplicationCookie(options =>
+            {
+                options.LoginPath = "/Account/Login";
+                options.AccessDeniedPath = "/Account/AccessDenied";
+            });
+
+            // NEW: verified-student rule (FR-016)
+            builder.Services.AddScoped<IAuthorizationHandler,VerifiedStudentHandler>();
+            builder.Services.AddAuthorization(options => 
+            {
+                options.AddPolicy("VerifiedStudent", policy =>
+                    policy.Requirements.Add(new VerifiedStudentRequirement()));
+            });
+
+            builder.Services.AddControllersWithViews();
             var app = builder.Build();
 
             using (var scope = app.Services.CreateScope())
@@ -44,8 +61,27 @@ namespace LaGilap
             }
 
             app.UseHttpsRedirection();
+
+            app.Use(async (context, next) =>
+            {
+                var path = context.Request.Path.Value ?? "";
+                if (path.Equals("/Identity/Account/Register", StringComparison.OrdinalIgnoreCase))
+                {
+                    context.Response.Redirect("/Account/Register");
+                    return;
+                }
+                if (path.Equals("/Identity/Account/Login", StringComparison.OrdinalIgnoreCase))
+                {
+                    context.Response.Redirect("/Account/Login");
+                    return;
+                }
+                await next();
+            });
+
+            app.UseRouting();
                 app.UseRouting();
 
+            app.UseAuthentication();
             app.UseAuthorization();
 
             app.MapStaticAssets();
