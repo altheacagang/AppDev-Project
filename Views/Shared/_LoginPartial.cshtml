@@ -1,19 +1,38 @@
 ﻿@using LaGilap.Models
 @using Microsoft.AspNetCore.Identity
 @inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
 
 <div class="d-flex align-items-center gap-2">
     @if (SignInManager.IsSignedIn(User))
     {
+        var currentUser = await UserManager.GetUserAsync(User);
+        var isOwner = User.IsInRole("Owner") || (currentUser != null && await UserManager.IsInRoleAsync(currentUser, "Owner"));
+        var isAdmin = User.IsInRole("Admin") || (currentUser != null && await UserManager.IsInRoleAsync(currentUser, "Admin"));
         var displayName = User.Identity?.Name ?? "Account";
+
+        @if (isOwner)
+        {
+            <a class="btn btn-sm rounded-pill px-3 fw-semibold text-decoration-none lagilap-btn-primary"
+               asp-area="" asp-controller="Owner" asp-action="Index">
+                Seller Dashboard
+            </a>
+        }
+        else if (isAdmin)
+        {
+            <a class="btn btn-sm rounded-pill px-3 fw-semibold text-decoration-none lagilap-btn-primary"
+               asp-area="" asp-controller="Admin" asp-action="StudentVerifications">
+                Admin Panel
+            </a>
+        }
 
         <a class="btn btn-sm rounded-pill px-3 fw-semibold text-decoration-none"
            style="background: var(--lagilap-cream-soft); border: 1px solid var(--lagilap-border); color: var(--lagilap-ink);"
            asp-area="Identity" asp-page="/Account/Manage/Index" title="Manage">
             @displayName
         </a>
-        <form class="d-inline m-0" asp-area="Identity" asp-page="/Account/Logout"
-              asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })" method="post">
+        <form class="d-inline m-0" asp-area="" asp-controller="Account" asp-action="Logout" method="post">
+            @Html.AntiForgeryToken()
             <button type="submit" class="btn btn-sm rounded-pill px-3 fw-semibold"
                     style="background: #FFEDEC; color: var(--lagilap-maroon-dark); border: 1px solid var(--lagilap-border);">
                 Log Out

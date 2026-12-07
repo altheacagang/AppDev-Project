@@ -1,32 +1,216 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using System.Security.Claims;
+using LaGilap.Data;
+using LaGilap.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace LaGilap.Controllers
 {
+    [Authorize(Roles = "Owner,Admin")]
     public class OwnerController : Controller
     {
-        public IActionResult Index()
+        private readonly ApplicationDbContext _context;
+
+        public OwnerController(ApplicationDbContext context)
         {
+            _context = context;
+        }
+
+        private async Task<Stall> GetOrCreateCurrentOwnerStallAsync()
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+
+            var stall = await _context.Stalls
+                .Include(s => s.Products)
+                .FirstOrDefaultAsync(s => s.OwnerId == userId);
+
+            if (stall != null)
+            {
+                return stall;
+            }
+
+            // Fallback to an existing stall if one was seeded without matching OwnerId, or create one
+            stall = await _context.Stalls
+                .Include(s => s.Products)
+                .FirstOrDefaultAsync();
+
+            if (stall != null)
+            {
+                return stall;
+            }
+
+            stall = new Stall
+            {
+                OwnerId = userId,
+                StallName = "Lagoon Seller Stall",
+                Description = "Fresh student and Lagoon food offerings.",
+                OpenTime = new TimeSpan(8, 0, 0),
+                CloseTime = new TimeSpan(18, 0, 0),
+                Landmark = "East Walkway",
+                Latitude = 14.5979m,
+                Longitude = 121.0108m,
+                IsActive = true
+            };
+
+            _context.Stalls.Add(stall);
+            await _context.SaveChangesAsync();
+            return stall;
+        }
+
+        public async Task<IActionResult> Index()
+        {
+            var stall = await GetOrCreateCurrentOwnerStallAsync();
+            var products = await _context.Products
+                .Where(p => p.StallId == stall.StallId)
+                .OrderBy(p => p.ProductId)
+                .ToListAsync();
+
+            ViewBag.Stall = stall;
+            ViewBag.Products = products;
             return View();
         }
 
-        public IActionResult StallInfo()
+        [HttpGet]
+        public async Task<IActionResult> StallInfo()
         {
-            return View();
+            var stall = await GetOrCreateCurrentOwnerStallAsync();
+            return View(stall);
         }
 
-        public IActionResult CreateMenu()
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveStallInfo(
+            string StallName,
+            string? Landmark,
+            string? Description,
+            TimeSpan? OpenTime,
+            TimeSpan? CloseTime)
         {
-            return View();
+            var stall = await GetOrCreateCurrentOwnerStallAsync();
+
+            if (!string.IsNullOrWhiteSpace(StallName))
+            {
+                stall.StallName = StallName.Trim();
+            }
+
+            stall.Landmark = string.IsNullOrWhiteSpace(Landmark) ? stall.Landmark : Landmark.Trim();
+            stall.Description = Description?.Trim();
+            stall.OpenTime = OpenTime ?? stall.OpenTime;
+            stall.CloseTime = CloseTime ?? stall.CloseTime;
+
+            await _context.SaveChangesAsync();
+            TempData["StatusMessage"] = $@"Saved ""{stall.StallName}"" ({stall.Landmark ?? "Lagoon"}).";
+            return RedirectToAction(nameof(Index));
         }
 
-        public IActionResult EditMenu(int id)
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateMapPin(decimal? Latitude, decimal? Longitude)
         {
-            return View();
+            var stall = await GetOrCreateCurrentOwnerStallAsync();
+
+            stall.Latitude = Latitude ?? stall.Latitude;
+            stall.Longitude = Longitude ?? stall.Longitude;
+
+            await _context.SaveChangesAsync();
+            TempData["StatusMessage"] = $@"Updated map pin coordinates ({stall.Latitude}, {stall.Longitude}).";
+            return RedirectToAction(nameof(Index));
         }
 
-        public IActionResult DeleteMenu(int id)
+        [HttpGet]
+        public async Task<IActionResult> CreateMenu()
         {
-            return View();
+            var stall = await GetOrCreateCurrentOwnerStallAsync();
+            return View(new Product { StallId = stall.StallId, IsAvailable = true });
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> CreateMenu(
+            string ProductName,
+            string? Description,
+            decimal Price,
+            bool IsAvailable = true,
+            int? CategoryId = null)
+        {
+            var stall = await GetOrCreateCurrentOwnerStallAsync();
+
+            if (string.IsNullOrWhiteSpace(ProductName) || Price < 0.1m)
+            {
+                TempData["StatusMessage"] = "Please provide a valid product name and price (at least ₱0.10).";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var product = new Product
+            {
+                StallId = stall.StallId,
+                CategoryId = CategoryId,
+                ProductName = ProductName.Trim(),
+                Description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim(),
+                Price = Price,
+                IsAvailable = IsAvailable
+            };
+
+            _context.Products.Add(product);
+            await _context.SaveChangesAsync();
+
+            TempData["StatusMessage"] = $@"Added ""{product.ProductName}"" (₱{product.Price:0.00}) to {stall.StallName}.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> EditMenu(int id)
+        {
+            var product = await _context.Products.FindAsync(id);
+            if (product == null)
+            {
+                return RedirectToAction(nameof(Index));
+            }
+
+            return View(product);
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> EditMenu(
+            int ProductId,
+            string ProductName,
+            string? Description,
+            decimal Price,
+            bool IsAvailable)
+        {
+            var product = await _context.Products.FindAsync(ProductId);
+            if (product == null)
+            {
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (!string.IsNullOrWhiteSpace(ProductName))
+            {
+                product.ProductName = ProductName.Trim();
+            }
+
+            product.Description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim();
+            if (Price >= 0.1m)
+            {
+                product.Price = Price;
+            }
+            product.IsAvailable = IsAvailable;
+
+            await _context.SaveChangesAsync();
+            TempData["StatusMessage"] = $@"Updated ""{product.ProductName}"" (₱{product.Price:0.00}).";
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteMenu(int id)
+        {
+            var product = await _context.Products.FindAsync(id);
+            if (product != null)
+            {
+                _context.Products.Remove(product);
+                await _context.SaveChangesAsync();
+                TempData["StatusMessage"] = $@"Removed ""{product.ProductName}"" from menu.";
+            }
+
+            return RedirectToAction(nameof(Index));
         }
     }
 }

@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Http;
 
 namespace LaGilap.Models
 {
@@ -15,6 +16,10 @@ namespace LaGilap.Models
         [Display(Name = "Contact number")]
         public string ContactNumber { get; set; } = string.Empty;
 
+        [StringLength(30)]
+        [Display(Name = "PUP Student Number")]
+        public string? StudentNumber { get; set; }
+
         [Required]
         public string Role { get; set; } = "Student";
 
@@ -26,5 +31,8 @@ namespace LaGilap.Models
         [Display(Name = "Confirm password")]
         [Compare("Password", ErrorMessage = "Passwords do not match.")]
         public string ConfirmPassword { get; set; } = string.Empty;
+
+        [Display(Name = "Upload Proof of Identity as PUPian")]
+        public IFormFile? ProofFile { get; set; }
     }
 }
