@@ -46,6 +46,7 @@ namespace LaGilap
                 var services = scope.ServiceProvider;
                 var configuration = services.GetRequiredService<IConfiguration>();
                 await DbSeeder.SeedAsync(services, configuration);
+                await DemoData.SeedAsync(services);
             }
 
             // Configure the HTTP request pipeline.
