@@ -1,0 +1,68 @@
+﻿@model LaGilap.Models.Stall
+@{
+    ViewData["Title"] = Model.StallName;
+}
+
+<a asp-action="Index" class="btn btn-link ps-0">&larr; Back to all stalls</a>
+
+<h1>@Model.StallName</h1>
+<p>@Model.Description</p>
+
+<ul class="list-unstyled">
+    @if (Model.OpenTime != null && Model.CloseTime != null)
+    {
+        <li><strong>Hours:</strong> @(Model.OpenTime?.ToString("hh\\:mm")) to @(Model.CloseTime?.ToString("hh\\:mm"))</li>
+    }
+    @if (!string.IsNullOrEmpty(Model.Landmark))
+    {
+        <li><strong>Location:</strong> @Model.Landmark</li>
+    }
+</ul>
+
+<h3>Menu</h3>
+@if (!Model.Products.Any())
+{
+    <p class="text-muted">No menu items yet.</p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr><th>Item</th><th>Category</th><th class="text-end">Price</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var p in Model.Products.OrderBy(p => p.ProductName))
+            {
+                <tr>
+                    <td>
+                        @p.ProductName
+                        @if (!string.IsNullOrEmpty(p.Description))
+                        {
+                            <div class="small text-muted">@p.Description</div>
+                        }
+                    </td>
+                    <td>@p.Category?.CategoryName</td>
+                    <td class="text-end">&#8369;@p.Price.ToString("N2")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<h3 class="mt-4">Reviews</h3>
+@if (!Model.Reviews.Any())
+{
+    <p class="text-muted">No reviews yet.</p>
+}
+else
+{
+    <p>Average: @Model.Reviews.Average(r => r.Rating).ToString("0.0") / 5</p>
+    @foreach (var r in Model.Reviews.OrderByDescending(r => r.CreatedAt))
+    {
+        <div class="border rounded p-2 mb-2">
+            <strong>@r.Rating / 5</strong>
+            <span class="text-muted small">@r.CreatedAt.ToString("MMM d, yyyy")</span>
+            <div>@r.Comment</div>
+        </div>
+    }
+}
