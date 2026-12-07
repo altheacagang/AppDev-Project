@@ -1,17 +1,28 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using LaGilap.Data;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace LaGilap.Controllers
 {
     public class MapController : Controller
     {
-        public IActionResult Index()
+        private readonly ApplicationDbContext _context;
+
+        public MapController(ApplicationDbContext context)
         {
-            return View("LagoonMap");
+            _context = context;
         }
 
-        public IActionResult LagoonMap()
+        public async Task<IActionResult> Index()
         {
-            return View();
+            var stalls = await _context.Stalls
+                .Include(s => s.Products)
+                .Include(s => s.Latags)
+                .Where(s => s.IsActive)
+                .OrderBy(s => s.StallId)
+                .ToListAsync();
+
+            return View("LagoonMap", stalls);
         }
     }
 }

@@ -9,16 +9,19 @@ namespace LaGilap.Controllers
     [AllowAnonymous]
     public class StallsController : Controller
     {
-        private readonly ApplicationDbContext _db;
+        private readonly ApplicationDbContext _context;
 
-        public StallsController(ApplicationDbContext db) => _db = db;
+        public StallsController(ApplicationDbContext context)
+        {
+            _context = context;
+        }
 
-        // Directory + search (FR-007, FR-009)
+        // Directory + optional search by stall name (FR-007, FR-009)
         public async Task<IActionResult> Index(string? search)
         {
-            var query = _db.Stalls
+            var query = _context.Stalls
                 .AsNoTracking()
-                .Include(s => s.Products.Where(p => p.IsAvailable))
+                .Include(s => s.Products)
                     .ThenInclude(p => p.Category)
                 .Where(s => s.IsActive);
 
@@ -26,41 +29,28 @@ namespace LaGilap.Controllers
                 query = query.Where(s => s.StallName.Contains(search));
 
             ViewData["Search"] = search;
-            ViewData["Categories"] = await _db.Categories
-                .AsNoTracking().OrderBy(c => c.CategoryName).ToListAsync();
-            ViewData["Now"] = ManilaNow().TimeOfDay;
 
-            return View(await query.OrderBy(s => s.StallName).ToListAsync());
+            var stalls = await query.OrderBy(s => s.StallId).ToListAsync();
+            return View(stalls);
         }
 
         // Stall details: info, menu, prices, reviews (FR-008)
         public async Task<IActionResult> Details(int? id)
         {
-            if (id == null) return NotFound();
+            if (id == null)
+                return RedirectToAction(nameof(Index));
 
-            var stall = await _db.Stalls
+            var stall = await _context.Stalls
                 .AsNoTracking()
-                .Include(s => s.Products.Where(p => p.IsAvailable))
+                .Include(s => s.Products)
                     .ThenInclude(p => p.Category)
                 .Include(s => s.Reviews)
-                .FirstOrDefaultAsync(s => s.StallId == id && s.IsActive);
+                .FirstOrDefaultAsync(s => s.StallId == id.Value && s.IsActive);
 
-            if (stall == null) return NotFound();
+            if (stall == null)
+                return RedirectToAction(nameof(Index));
+
             return View(stall);
-        }
-
-        // "Open Now" should use Philippine time, whatever the server's clock says
-        private static DateTime ManilaNow()
-        {
-            try
-            {
-                return TimeZoneInfo.ConvertTime(DateTime.UtcNow,
-                    TimeZoneInfo.FindSystemTimeZoneById("Asia/Manila"));
-            }
-            catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
-            {
-                return DateTime.Now;
-            }
         }
     }
 }

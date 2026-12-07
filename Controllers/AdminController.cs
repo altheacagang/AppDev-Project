@@ -44,8 +44,7 @@ namespace LaGilap.Controllers
             public List<AdminUserRow> Users { get; set; } = new();
         }
 
-        [HttpGet]
-        public async Task<IActionResult> Index(string statusFilter = "All")
+        private async Task<AdminDashboardViewModel> BuildDashboardViewModelAsync(string statusFilter)
         {
             var query = _context.StudentVerifications
                 .Include(v => v.User)
@@ -84,7 +83,7 @@ namespace LaGilap.Controllers
                 });
             }
 
-            var vm = new AdminDashboardViewModel
+            return new AdminDashboardViewModel
             {
                 PendingCount = allVerifications.Count(v => v.Status == VerificationStatus.Pending),
                 ApprovedCount = allVerifications.Count(v => v.Status == VerificationStatus.Approved),
@@ -93,9 +92,22 @@ namespace LaGilap.Controllers
                 Verifications = filteredVerifications,
                 Users = userRows
             };
+        }
 
+        [HttpGet]
+        public async Task<IActionResult> Index(string statusFilter = "All")
+        {
+            var vm = await BuildDashboardViewModelAsync(statusFilter);
             ViewBag.StatusFilter = statusFilter;
-            return View(vm);
+            return View("Index", vm);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> StudentVerifications(string statusFilter = "All")
+        {
+            var vm = await BuildDashboardViewModelAsync(statusFilter);
+            ViewBag.StatusFilter = statusFilter;
+            return View("StudentVerification", vm);
         }
 
         [HttpGet]
@@ -116,6 +128,7 @@ namespace LaGilap.Controllers
             {
                 ".png" => "image/png",
                 ".webp" => "image/webp",
+                ".pdf" => "application/pdf",
                 _ => "image/jpeg"
             };
 
@@ -130,7 +143,7 @@ namespace LaGilap.Controllers
             if (verification == null)
             {
                 TempData["ErrorMessage"] = "Hindi nahanap ang verification request.";
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(nameof(StudentVerifications));
             }
 
             var admin = await _userManager.GetUserAsync(User);
@@ -141,7 +154,7 @@ namespace LaGilap.Controllers
 
             await _context.SaveChangesAsync();
             TempData["SuccessMessage"] = $"Na-approve na ang Student ID ({verification.StudentIdNumber}).";
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(nameof(StudentVerifications));
         }
 
         [HttpPost]
@@ -152,7 +165,7 @@ namespace LaGilap.Controllers
             if (verification == null)
             {
                 TempData["ErrorMessage"] = "Hindi nahanap ang verification request.";
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(nameof(StudentVerifications));
             }
 
             var admin = await _userManager.GetUserAsync(User);
@@ -165,7 +178,7 @@ namespace LaGilap.Controllers
 
             await _context.SaveChangesAsync();
             TempData["SuccessMessage"] = $"Na-reject ang Student ID ({verification.StudentIdNumber}).";
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(nameof(StudentVerifications));
         }
 
         [HttpPost]
@@ -176,14 +189,14 @@ namespace LaGilap.Controllers
             if (currentAdmin != null && currentAdmin.Id == userId)
             {
                 TempData["ErrorMessage"] = "Hindi mo pwedeng i-suspend ang sarili mong admin account.";
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(nameof(StudentVerifications));
             }
 
             var user = await _userManager.FindByIdAsync(userId);
             if (user == null)
             {
                 TempData["ErrorMessage"] = "Hindi nahanap ang user account.";
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(nameof(StudentVerifications));
             }
 
             await _userManager.SetLockoutEnabledAsync(user, true);
@@ -193,7 +206,7 @@ namespace LaGilap.Controllers
 
             await _userManager.SetLockoutEndDateAsync(user, lockoutEnd);
             TempData["SuccessMessage"] = $"Na-suspend ang account ni {user.Email}.";
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(nameof(StudentVerifications));
         }
 
         [HttpPost]
@@ -204,12 +217,12 @@ namespace LaGilap.Controllers
             if (user == null)
             {
                 TempData["ErrorMessage"] = "Hindi nahanap ang user account.";
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(nameof(StudentVerifications));
             }
 
             await _userManager.SetLockoutEndDateAsync(user, null);
             TempData["SuccessMessage"] = $"Na-activate muli ang account ni {user.Email}.";
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(nameof(StudentVerifications));
         }
     }
 }

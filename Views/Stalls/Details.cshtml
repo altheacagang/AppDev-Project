@@ -1,68 +1,120 @@
 ﻿@model LaGilap.Models.Stall
 @{
-    ViewData["Title"] = Model.StallName;
+    Layout = "_Layout";
+    ViewData["Title"] = $"{Model.StallName} — Menu & Pickup — LAGILAP";
+    var products = Model.Products?.OrderBy(p => p.ProductId).ToList() ?? new List<LaGilap.Models.Product>();
 }
 
-<a asp-action="Index" class="btn btn-link ps-0">&larr; Back to all stalls</a>
+<div class="py-4 d-flex flex-column gap-4">
+    <div>
+        <a asp-controller="Stalls" asp-action="Index"
+           class="small fw-semibold text-decoration-none"
+           style="color: var(--lagilap-maroon, #74121D);">
+            &larr; Back to Food Stalls
+        </a>
+    </div>
 
-<h1>@Model.StallName</h1>
-<p>@Model.Description</p>
+    <!-- Stall Header Banner -->
+    <section class="bg-white rounded-4 p-4 p-md-5 shadow-sm"
+             style="border: 1px solid var(--lagilap-border, #DEC0BE);">
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="rounded-pill px-3 py-1 fw-semibold"
+                          style="background: #FFEDEC; color: var(--lagilap-maroon, #74121D); font-size: 12px;">
+                        @(string.IsNullOrWhiteSpace(Model.Landmark) ? $"Stall #{Model.StallId:00}" : Model.Landmark)
+                    </span>
+                    <span class="rounded-pill px-3 py-1 fw-semibold"
+                          style="background: #D9F5E5; color: #0D3D24; font-size: 12px;">
+                        Open Now
+                    </span>
+                </div>
+                <h1 class="font-display m-0"
+                    style="color: var(--lagilap-maroon, #74121D); font-size: clamp(26px, 3vw, 36px);">
+                    @Model.StallName
+                </h1>
+                @if (!string.IsNullOrWhiteSpace(Model.Description))
+                {
+                    <p class="mt-2 mb-0" style="color: var(--lagilap-muted, #574241); font-size: 15px;">
+                        @Model.Description
+                    </p>
+                }
+            </div>
 
-<ul class="list-unstyled">
-    @if (Model.OpenTime != null && Model.CloseTime != null)
-    {
-        <li><strong>Hours:</strong> @(Model.OpenTime?.ToString("hh\\:mm")) to @(Model.CloseTime?.ToString("hh\\:mm"))</li>
-    }
-    @if (!string.IsNullOrEmpty(Model.Landmark))
-    {
-        <li><strong>Location:</strong> @Model.Landmark</li>
-    }
-</ul>
-
-<h3>Menu</h3>
-@if (!Model.Products.Any())
-{
-    <p class="text-muted">No menu items yet.</p>
-}
-else
-{
-    <table class="table">
-        <thead>
-            <tr><th>Item</th><th>Category</th><th class="text-end">Price</th></tr>
-        </thead>
-        <tbody>
-            @foreach (var p in Model.Products.OrderBy(p => p.ProductName))
-            {
-                <tr>
-                    <td>
-                        @p.ProductName
-                        @if (!string.IsNullOrEmpty(p.Description))
-                        {
-                            <div class="small text-muted">@p.Description</div>
-                        }
-                    </td>
-                    <td>@p.Category?.CategoryName</td>
-                    <td class="text-end">&#8369;@p.Price.ToString("N2")</td>
-                </tr>
-            }
-        </tbody>
-    </table>
-}
-
-<h3 class="mt-4">Reviews</h3>
-@if (!Model.Reviews.Any())
-{
-    <p class="text-muted">No reviews yet.</p>
-}
-else
-{
-    <p>Average: @Model.Reviews.Average(r => r.Rating).ToString("0.0") / 5</p>
-    @foreach (var r in Model.Reviews.OrderByDescending(r => r.CreatedAt))
-    {
-        <div class="border rounded p-2 mb-2">
-            <strong>@r.Rating / 5</strong>
-            <span class="text-muted small">@r.CreatedAt.ToString("MMM d, yyyy")</span>
-            <div>@r.Comment</div>
+            <a asp-controller="Cart" asp-action="Index"
+               class="btn lagilap-btn-primary rounded-pill px-4 py-2 fw-semibold">
+                View Pickup Cart
+            </a>
         </div>
-    }
-}
+    </section>
+
+    <!-- Menu Items Grid -->
+    <section>
+        <h2 class="h5 fw-bold mb-3" style="color: var(--lagilap-ink, #1B1C16);">
+            Available Menu (@products.Count)
+        </h2>
+
+        @if (products.Any())
+        {
+            <div class="row g-3">
+                @foreach (var item in products)
+                {
+                    <div class="col-md-4">
+                        <div class="bg-white rounded-4 p-4 shadow-sm h-100 d-flex flex-column justify-content-between"
+                             style="border: 1px solid var(--lagilap-border, #DEC0BE);">
+                            <div>
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                    <h3 class="h6 fw-bold m-0" style="color: var(--lagilap-ink, #1B1C16);">
+                                        @item.ProductName
+                                    </h3>
+                                    <span class="badge rounded-pill"
+                                          style="@(item.IsAvailable ? "background:#D9F5E5;color:#0D3D24;" : "background:#FFDAD6;color:#410002;")">
+                                        @(item.IsAvailable ? "Available" : "Unavailable")
+                                    </span>
+                                </div>
+
+                                @if (!string.IsNullOrWhiteSpace(item.Description))
+                                {
+                                    <p class="small mb-3" style="color: var(--lagilap-muted, #574241);">
+                                        @item.Description
+                                    </p>
+                                }
+                            </div>
+
+                            <div class="d-flex align-items-center justify-content-between pt-3"
+                                 style="border-top: 1px solid var(--lagilap-border, #DEC0BE);">
+                                <span class="fw-bold" style="color: var(--lagilap-maroon, #74121D); font-size: 16px;">
+                                    &#8369;@item.Price.ToString("0.00")
+                                </span>
+
+                                @if (item.IsAvailable)
+                                {
+                                    <form asp-controller="Cart" asp-action="Add" method="post" class="m-0">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="productId" value="@item.ProductId" />
+                                        <button type="submit" class="btn btn-sm lagilap-btn-primary rounded-pill px-3 fw-semibold">
+                                            + Add to Cart
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn btn-sm btn-secondary rounded-pill px-3" disabled>
+                                        Sold Out
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="bg-white rounded-4 p-4 text-center"
+                 style="border: 1px solid var(--lagilap-border, #DEC0BE); color: var(--lagilap-muted, #574241);">
+                This stall hasn't posted any menu items yet.
+            </div>
+        }
+    </section>
+</div>

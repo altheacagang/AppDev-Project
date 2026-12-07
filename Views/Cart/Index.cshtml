@@ -1,344 +1,156 @@
-﻿@{
+﻿@using LaGilap.Models
+@model IEnumerable<Order>
+@{
     Layout = "_Layout";
-    ViewData["Title"] = "Your Lagoon Cart & Pickup Checkout — LAGILAP";
+    ViewData["Title"] = "Pickup Cart & Orders — LAGILAP";
+    var pendingOrders = Model?.ToList() ?? new List<Order>();
+    var activeOrders = ViewBag.ActiveOrders as List<Order> ?? new List<Order>();
+    var cartMessage = TempData["CartMessage"] as string;
+    var defaultPickup = DateTime.Now.AddMinutes(15).ToString("HH:mm");
 }
 
-<div class="py-3">
-    <div class="row g-4 align-items-start">
-        <!-- Left 8 Columns (~65%): Your Lagoon Cart -->
-        <section class="col-lg-8 d-flex flex-column gap-3" aria-label="Cart Items">
+<div class="py-4 d-flex flex-column gap-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
             <h1 class="font-display m-0"
-                style="color: var(--lagilap-maroon, #74121D); font-size: clamp(28px, 3vw, 40px); line-height: 1.2; letter-spacing: -0.5px;">
-                Your Lagoon Cart
+                style="color: var(--lagilap-maroon, #74121D); font-size: clamp(26px, 3vw, 36px);">
+                Pickup Cart &amp; Orders
             </h1>
+            <p class="m-0 small" style="color: var(--lagilap-muted, #574241);">
+                Review your selected Lagoon food items and submit your pickup order to the stall.
+            </p>
+        </div>
+        <a asp-controller="Stalls" asp-action="Index"
+           class="btn btn-sm rounded-pill px-3 py-2 fw-semibold text-decoration-none"
+           style="background: #FFFDF9; border: 1px solid var(--lagilap-border, #DEC0BE); color: var(--lagilap-maroon, #74121D);">
+            &larr; Continue Browsing Stalls
+        </a>
+    </div>
 
-            <!-- Empty Cart State (Hidden while items exist) -->
-            <div id="cart-empty-state" class="d-none bg-white rounded-4 p-5 text-center shadow-sm"
-                 style="border: 1px solid var(--lagilap-border, #DEC0BE);">
-                <h2 class="font-display h4 mb-2" style="color: var(--lagilap-ink, #1B1C16);">Your Lagoon cart is empty</h2>
-                <p class="small mb-3" style="color: var(--lagilap-muted, #574241);">
-                    Browse food stalls or daily student latag offerings to add meals and snacks for pickup.
-                </p>
-                <div class="d-flex justify-content-center gap-2">
-                    <a asp-controller="Stalls" asp-action="Index"
-                       class="btn lagilap-btn-primary rounded-pill px-4 py-2 fw-semibold text-decoration-none">
-                        Browse Food Stalls
-                    </a>
-                    <a asp-controller="Latag" asp-action="Index"
-                       class="btn rounded-pill px-4 py-2 fw-semibold text-decoration-none"
-                       style="background: #F6F4E9; color: var(--lagilap-ink, #1B1C16); border: 1px solid var(--lagilap-border, #DEC0BE);">
-                        Explore Student Latag
-                    </a>
-                </div>
-            </div>
+    @if (!string.IsNullOrEmpty(cartMessage))
+    {
+        <div class="alert alert-success py-2 px-3 small rounded-3 m-0">
+            @cartMessage
+        </div>
+    }
 
-            <!-- Group 1: Ate Nena's Sisig Hub -->
-            <div class="cart-seller-group bg-white rounded-4 p-3 p-md-4 shadow-sm d-flex flex-column gap-3"
-                 style="border: 1px solid var(--lagilap-border, #DEC0BE);">
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2"
+    @if (pendingOrders.Any())
+    {
+        foreach (var order in pendingOrders)
+        {
+            <section class="bg-white rounded-4 p-4 shadow-sm"
+                     style="border: 1px solid var(--lagilap-border, #DEC0BE);">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-3 mb-3"
                      style="border-bottom: 1px solid var(--lagilap-border, #DEC0BE);">
-                    <h2 class="m-0 fw-semibold" style="color: var(--lagilap-ink, #1B1C16); font-size: 18px; line-height: 24px;">
-                        Ate Nena&#39;s Sisig Hub &mdash; Stall #04
-                    </h2>
-                    <span class="small" style="color: var(--lagilap-muted, #574241);">Near Lagoon Amphitheater</span>
+                    <div>
+                        <span class="small fw-semibold text-uppercase" style="color: var(--lagilap-muted, #574241);">Stall Order</span>
+                        <h2 class="h5 fw-bold m-0" style="color: var(--lagilap-maroon, #74121D);">
+                            @(order.Stall?.StallName ?? $"Stall #{order.StallId}")
+                        </h2>
+                    </div>
+                    <span class="badge rounded-pill px-3 py-2" style="background: #FFEED8; color: #7C5800;">
+                        Pending Checkout
+                    </span>
                 </div>
 
-                <!-- Cart Item 1 -->
-                <div class="cart-item-row d-flex flex-wrap align-items-center justify-content-between gap-3 py-1"
-                     data-unit-price="85">
-                    <div class="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
-                        <div class="cart-item-thumb rounded-3 flex-shrink-0 d-flex align-items-center justify-content-center fw-semibold"
-                             style="background: #FFEDEC; color: #74121D;">
-                            SISIG
-                        </div>
-                        <div class="min-w-0">
-                            <h3 class="m-0 fw-semibold" style="color: var(--lagilap-ink, #1B1C16); font-size: 16px; line-height: 22px;">
-                                Classic Pork Sisig w/ Rice
-                            </h3>
-                            <p class="m-0 font-mono-code" style="color: var(--lagilap-muted, #574241); font-size: 13px;">
-                                ₱85.00 each
-                            </p>
-                        </div>
+                <div class="table-responsive mb-3">
+                    <table class="table align-middle mb-0" style="font-size: 14px;">
+                        <thead>
+                            <tr style="color: var(--lagilap-muted, #574241);">
+                                <th>Item</th>
+                                <th>Unit Price</th>
+                                <th>Qty</th>
+                                <th>Subtotal</th>
+                                <th class="text-end">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in order.Items)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@(item.Product?.ProductName ?? $"Product #{item.ProductId}")</td>
+                                    <td>&#8369;@item.UnitPrice.ToString("0.00")</td>
+                                    <td>@item.Quantity</td>
+                                    <td class="fw-semibold">&#8369;@((item.Quantity * item.UnitPrice).ToString("0.00"))</td>
+                                    <td class="text-end">
+                                        <form asp-controller="Cart" asp-action="RemoveItem" method="post" class="d-inline m-0">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="orderItemId" value="@item.OrderItemId" />
+                                            <button type="submit" class="btn btn-sm btn-link text-decoration-none p-0"
+                                                    style="color: var(--lagilap-maroon, #74121D);">
+                                                Remove
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <form asp-controller="Cart" asp-action="Checkout" method="post"
+                      class="d-flex flex-wrap align-items-end justify-content-between gap-3 pt-3"
+                      style="border-top: 1px solid var(--lagilap-border, #DEC0BE);">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="orderId" value="@order.OrderId" />
+
+                    <div>
+                        <label for="pickupTime-@order.OrderId" class="form-label small fw-semibold mb-1">
+                            Preferred Pickup Time
+                        </label>
+                        <input type="time" id="pickupTime-@order.OrderId" name="pickupTime"
+                               value="@defaultPickup" class="form-control form-control-sm rounded-3"
+                               style="max-width: 170px;" />
                     </div>
 
-                    <div class="d-flex align-items-center gap-3 flex-shrink-0">
-                        <div class="d-inline-flex align-items-center rounded-pill px-2 py-1 gap-2"
-                             style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE);">
-                            <button type="button" aria-label="Decrease quantity"
-                                    class="btn btn-sm p-0 rounded-circle fw-semibold cart-qty-btn js-qty-minus">
-                                &minus;
-                            </button>
-                            <span class="font-mono-code fw-semibold text-center js-item-qty"
-                                  style="min-width: 18px; font-size: 13px;">1</span>
-                            <button type="button" aria-label="Increase quantity"
-                                    class="btn btn-sm p-0 rounded-circle fw-semibold cart-qty-btn js-qty-plus">
-                                +
-                            </button>
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="text-end">
+                            <div class="small" style="color: var(--lagilap-muted, #574241);">Total Pickup Amount</div>
+                            <div class="h5 fw-bold m-0" style="color: var(--lagilap-maroon, #74121D);">
+                                &#8369;@order.TotalAmount.ToString("0.00")
+                            </div>
                         </div>
-                        <span class="font-mono-code fw-semibold text-end js-line-total"
-                              style="color: var(--lagilap-maroon, #74121D); min-width: 76px; font-size: 15px;">
-                            ₱85.00
-                        </span>
-                        <button type="button" aria-label="Remove item"
-                                class="btn btn-link p-1 text-decoration-none cart-remove-btn js-remove-item"
-                                title="Remove item">
-                            &#128465;
+                        <button type="submit" class="btn lagilap-btn-primary rounded-pill px-4 py-2 fw-semibold">
+                            Place Pickup Order &rarr;
                         </button>
                     </div>
-                </div>
+                </form>
+            </section>
+        }
+    }
+    else
+    {
+        <section class="bg-white rounded-4 p-4 text-center shadow-sm"
+                 style="border: 1px solid var(--lagilap-border, #DEC0BE); color: var(--lagilap-muted, #574241);">
+            Your pickup cart is currently empty. Browse <a asp-controller="Stalls" asp-action="Index" class="fw-semibold" style="color: var(--lagilap-maroon, #74121D);">Food Stalls</a> to add an item.
+        </section>
+    }
 
-                <!-- Cart Item 2 -->
-                <div class="cart-item-row d-flex flex-wrap align-items-center justify-content-between gap-3 pt-3"
-                     data-unit-price="20"
-                     style="border-top: 1px solid var(--lagilap-border, #DEC0BE);">
-                    <div class="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
-                        <div class="cart-item-thumb rounded-3 flex-shrink-0 d-flex align-items-center justify-content-center fw-semibold"
-                             style="background: #FFF3D1; color: #7C5800;">
-                            DRINK
-                        </div>
-                        <div class="min-w-0">
-                            <h3 class="m-0 fw-semibold" style="color: var(--lagilap-ink, #1B1C16); font-size: 16px; line-height: 22px;">
-                                Iced Gulaman Cup
-                            </h3>
-                            <p class="m-0 font-mono-code" style="color: var(--lagilap-muted, #574241); font-size: 13px;">
-                                ₱20.00 each
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="d-flex align-items-center gap-3 flex-shrink-0">
-                        <div class="d-inline-flex align-items-center rounded-pill px-2 py-1 gap-2"
-                             style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE);">
-                            <button type="button" aria-label="Decrease quantity"
-                                    class="btn btn-sm p-0 rounded-circle fw-semibold cart-qty-btn js-qty-minus">
-                                &minus;
-                            </button>
-                            <span class="font-mono-code fw-semibold text-center js-item-qty"
-                                  style="min-width: 18px; font-size: 13px;">1</span>
-                            <button type="button" aria-label="Increase quantity"
-                                    class="btn btn-sm p-0 rounded-circle fw-semibold cart-qty-btn js-qty-plus">
-                                +
-                            </button>
-                        </div>
-                        <span class="font-mono-code fw-semibold text-end js-line-total"
-                              style="color: var(--lagilap-maroon, #74121D); min-width: 76px; font-size: 15px;">
-                            ₱20.00
-                        </span>
-                        <button type="button" aria-label="Remove item"
-                                class="btn btn-link p-1 text-decoration-none cart-remove-btn js-remove-item"
-                                title="Remove item">
-                            &#128465;
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Group 2: Student Latag Seller -->
-            <div class="cart-seller-group bg-white rounded-4 p-3 p-md-4 shadow-sm d-flex flex-column gap-3"
+    @if (activeOrders.Any())
+    {
+        <section class="bg-white rounded-4 p-4 shadow-sm"
                  style="border: 1px solid var(--lagilap-border, #DEC0BE);">
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2"
-                     style="border-bottom: 1px solid var(--lagilap-border, #DEC0BE);">
-                    <h2 class="m-0 fw-semibold" style="color: var(--lagilap-ink, #1B1C16); font-size: 18px; line-height: 24px;">
-                        Camille B. &mdash; Student Latag
-                    </h2>
-                    <span class="small" style="color: var(--lagilap-muted, #574241);">Near Lagoon Bridge</span>
-                </div>
-
-                <div class="cart-item-row d-flex flex-wrap align-items-center justify-content-between gap-3 py-1"
-                     data-unit-price="65">
-                    <div class="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
-                        <div class="cart-item-thumb rounded-3 flex-shrink-0 d-flex align-items-center justify-content-center fw-semibold"
-                             style="background: #D9F5E5; color: #0D3D24;">
-                            MANGO
+            <h2 class="h6 fw-bold mb-3" style="color: var(--lagilap-maroon, #74121D);">
+                Recent Submitted Orders
+            </h2>
+            <div class="d-flex flex-column gap-2">
+                @foreach (var ord in activeOrders)
+                {
+                    var itemSummary = string.Join(", ", ord.Items.Select(i => $"{i.Quantity}x {i.Product?.ProductName ?? "Item"}"));
+                    <div class="p-3 rounded-3 d-flex flex-wrap align-items-center justify-content-between gap-2"
+                         style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE);">
+                        <div>
+                            <div class="fw-bold small" style="color: var(--lagilap-maroon, #74121D);">
+                                Order #@ord.OrderId &middot; @(ord.Stall?.StallName ?? "Lagoon Stall")
+                            </div>
+                            <div class="small">@itemSummary &middot; <strong>&#8369;@ord.TotalAmount.ToString("0.00")</strong></div>
                         </div>
-                        <div class="min-w-0">
-                            <h3 class="m-0 fw-semibold" style="color: var(--lagilap-ink, #1B1C16); font-size: 16px; line-height: 22px;">
-                                Mango Graham Balls (6 pcs)
-                            </h3>
-                            <p class="m-0 font-mono-code" style="color: var(--lagilap-muted, #574241); font-size: 13px;">
-                                ₱65.00 each
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="d-flex align-items-center gap-3 flex-shrink-0">
-                        <div class="d-inline-flex align-items-center rounded-pill px-2 py-1 gap-2"
-                             style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE);">
-                            <button type="button" aria-label="Decrease quantity"
-                                    class="btn btn-sm p-0 rounded-circle fw-semibold cart-qty-btn js-qty-minus">
-                                &minus;
-                            </button>
-                            <span class="font-mono-code fw-semibold text-center js-item-qty"
-                                  style="min-width: 18px; font-size: 13px;">1</span>
-                            <button type="button" aria-label="Increase quantity"
-                                    class="btn btn-sm p-0 rounded-circle fw-semibold cart-qty-btn js-qty-plus">
-                                +
-                            </button>
-                        </div>
-                        <span class="font-mono-code fw-semibold text-end js-line-total"
-                              style="color: var(--lagilap-maroon, #74121D); min-width: 76px; font-size: 15px;">
-                            ₱65.00
+                        <span class="badge rounded-pill px-3 py-1" style="background: #D9F5E5; color: #0D3D24;">
+                            @ord.Status
                         </span>
-                        <button type="button" aria-label="Remove item"
-                                class="btn btn-link p-1 text-decoration-none cart-remove-btn js-remove-item"
-                                title="Remove item">
-                            &#128465;
-                        </button>
                     </div>
-                </div>
-            </div>
-
-            <!-- Special Pickup Note -->
-            <div class="bg-white rounded-4 p-3 shadow-sm d-flex flex-column gap-2"
-                 style="border: 1px solid var(--lagilap-border, #DEC0BE);">
-                <label for="cart-pickup-note" class="form-label m-0 fw-semibold"
-                       style="color: var(--lagilap-ink, #1B1C16); font-size: 12px; letter-spacing: 0.25px;">
-                    Add special pickup note
-                </label>
-                <input id="cart-pickup-note"
-                       type="text"
-                       placeholder="e.g., Extra calamansi, less chili, or meet at Lagoon Bridge bench..."
-                       class="form-control rounded-3 px-3 py-2"
-                       style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE); color: var(--lagilap-ink, #1B1C16); font-size: 14px;" />
+                }
             </div>
         </section>
-
-        <!-- Right 4 Columns (~35%): Order Summary -->
-        <aside class="col-lg-4">
-            <div class="bg-white rounded-4 p-4 shadow-sm d-flex flex-column gap-3 position-sticky"
-                 style="top: 96px; border: 1px solid var(--lagilap-border, #DEC0BE);">
-                <h2 class="font-display m-0 pb-2"
-                    style="color: var(--lagilap-ink, #1B1C16); font-size: 24px; line-height: 30px; border-bottom: 1px solid var(--lagilap-border, #DEC0BE);">
-                    Order Summary
-                </h2>
-
-                <div class="rounded-3 p-3 d-flex flex-column gap-1" style="background: #F6F4E9;">
-                    <span class="fw-semibold text-uppercase"
-                          style="color: var(--lagilap-maroon, #74121D); font-size: 11px; letter-spacing: 0.3px;">
-                        Pickup Location
-                    </span>
-                    <p class="m-0" style="color: var(--lagilap-ink, #1B1C16); font-size: 14px; line-height: 20px;">
-                        PUP Lagoon (Stall #04 &amp; Lagoon Bridge)
-                    </p>
-                </div>
-
-                <div class="d-flex flex-column gap-1">
-                    <label for="cart-pickup-time" class="form-label m-0 fw-semibold"
-                           style="color: var(--lagilap-ink, #1B1C16); font-size: 12px; letter-spacing: 0.25px;">
-                        Preferred Pickup Time
-                    </label>
-                    <select id="cart-pickup-time"
-                            class="form-select rounded-3 px-3 py-2"
-                            style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE); color: var(--lagilap-ink, #1B1C16); font-size: 14px;">
-                        <option>Today &middot; 12:15 PM</option>
-                        <option>Today &middot; 1:00 PM</option>
-                        <option>Today &middot; 2:30 PM</option>
-                        <option>Today &middot; 4:00 PM</option>
-                    </select>
-                </div>
-
-                <div class="pt-3 d-flex flex-column gap-2"
-                     style="border-top: 1px solid var(--lagilap-border, #DEC0BE);">
-                    <div class="d-flex align-items-center justify-content-between"
-                         style="color: var(--lagilap-muted, #574241); font-size: 14px;">
-                        <span id="cart-subtotal-label">Subtotal (3 items)</span>
-                        <span id="cart-subtotal-amount" class="font-mono-code"
-                              style="color: var(--lagilap-ink, #1B1C16); font-size: 13px;">₱170.00</span>
-                    </div>
-                    <div class="d-flex align-items-center justify-content-between"
-                         style="color: var(--lagilap-muted, #574241); font-size: 14px;">
-                        <span>Platform / Service Fee</span>
-                        <span class="font-mono-code" style="color: var(--lagilap-ink, #1B1C16); font-size: 13px;">₱0.00</span>
-                    </div>
-                    <div class="pt-2 d-flex align-items-center justify-content-between"
-                         style="border-top: 1px solid var(--lagilap-border, #DEC0BE);">
-                        <span class="fw-semibold" style="color: var(--lagilap-ink, #1B1C16); font-size: 18px;">Total</span>
-                        <span id="cart-grand-total" class="font-mono-code fw-semibold"
-                              style="color: var(--lagilap-maroon, #74121D); font-size: 24px; line-height: 30px;">₱170.00</span>
-                    </div>
-                </div>
-
-                <button type="button" id="place-pickup-order-btn"
-                        class="btn lagilap-btn-primary w-100 rounded-pill py-3 fw-semibold"
-                        style="font-size: 14px; letter-spacing: 0.25px;">
-                    Place Pickup Order
-                </button>
-
-                <div id="order-placed-banner"
-                     class="d-none rounded-3 p-3 small fw-semibold text-center"
-                     style="background: #D9F5E5; color: #0D3D24;">
-                    Pickup order placed! Your stall &amp; latag sellers have been notified.
-                </div>
-            </div>
-        </aside>
-    </div>
+    }
 </div>
-
-@section Scripts {
-    <script>
-        (function() {
-            const subtotalLabel = document.getElementById('cart-subtotal-label');
-            const subtotalAmount = document.getElementById('cart-subtotal-amount');
-            const grandTotal = document.getElementById('cart-grand-total');
-            const emptyState = document.getElementById('cart-empty-state');
-            const placeOrderBtn = document.getElementById('place-pickup-order-btn');
-            const orderBanner = document.getElementById('order-placed-banner');
-
-            function recalculateCart() {
-                let totalItems = 0;
-                let totalPesos = 0;
-
-                document.querySelectorAll('.cart-seller-group').forEach(group => {
-                    const rows = group.querySelectorAll('.cart-item-row');
-                    if (rows.length === 0) {
-                        group.remove();
-                        return;
-                    }
-                    rows.forEach((row, idx) => {
-                        row.style.borderTop = idx === 0 ? 'none' : '1px solid var(--lagilap-border, #DEC0BE)';
-                        const unit = parseFloat(row.dataset.unitPrice || '0');
-                        const qty = parseInt(row.querySelector('.js-item-qty').textContent || '1', 10);
-                        const line = unit * qty;
-                        row.querySelector('.js-line-total').textContent = `₱${line.toFixed(2)}`;
-                        totalItems += qty;
-                        totalPesos += line;
-                    });
-                });
-
-                subtotalLabel.textContent = `Subtotal (${totalItems} item${totalItems === 1 ? '' : 's'})`;
-                subtotalAmount.textContent = `₱${totalPesos.toFixed(2)}`;
-                grandTotal.textContent = `₱${totalPesos.toFixed(2)}`;
-
-                const isEmpty = totalItems === 0;
-                emptyState?.classList.toggle('d-none', !isEmpty);
-                if (placeOrderBtn) placeOrderBtn.disabled = isEmpty;
-            }
-
-            document.addEventListener('click', e => {
-                const row = e.target.closest('.cart-item-row');
-                if (!row) return;
-                const qtyEl = row.querySelector('.js-item-qty');
-                let qty = parseInt(qtyEl.textContent || '1', 10);
-
-                if (e.target.closest('.js-qty-plus')) {
-                    qtyEl.textContent = qty + 1;
-                    recalculateCart();
-                } else if (e.target.closest('.js-qty-minus')) {
-                    if (qty > 1) {
-                        qtyEl.textContent = qty - 1;
-                        recalculateCart();
-                    }
-                } else if (e.target.closest('.js-remove-item')) {
-                    row.remove();
-                    recalculateCart();
-                }
-            });
-
-            placeOrderBtn?.addEventListener('click', () => {
-                const time = document.getElementById('cart-pickup-time')?.value || 'Today';
-                orderBanner.textContent = `Pickup order placed for ${time}! Check your Student Dashboard for status updates.`;
-                orderBanner.classList.remove('d-none');
-            });
-        })();
-    </script>
-}
