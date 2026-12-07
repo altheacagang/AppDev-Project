@@ -13,26 +13,28 @@ namespace LaGilap
             var builder = WebApplication.CreateBuilder(args);
 
             // Add services to the container.
-            var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+            var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+                ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseSqlServer(connectionString));
             builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
             builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
-             options.SignIn.RequireConfirmedAccount = false)
-            .AddRoles<IdentityRole>()
-            .AddEntityFrameworkStores<ApplicationDbContext>();
+                options.SignIn.RequireConfirmedAccount = false)
+                .AddRoles<IdentityRole>()
+                .AddEntityFrameworkStores<ApplicationDbContext>();
 
-            // NEW: send users to own login and access denied pages
+            // Send users to custom login and access denied pages
             builder.Services.ConfigureApplicationCookie(options =>
             {
                 options.LoginPath = "/Account/Login";
                 options.AccessDeniedPath = "/Account/AccessDenied";
             });
 
-            // NEW: verified-student rule (FR-016)
-            builder.Services.AddScoped<IAuthorizationHandler,VerifiedStudentHandler>();
-            builder.Services.AddAuthorization(options => 
+            // Verified-student rule (FR-016)
+            builder.Services.AddScoped<IAuthorizationHandler, VerifiedStudentHandler>();
+            builder.Services.AddAuthorization(options =>
             {
                 options.AddPolicy("VerifiedStudent", policy =>
                     policy.Requirements.Add(new VerifiedStudentRequirement()));
@@ -56,7 +58,6 @@ namespace LaGilap
             else
             {
                 app.UseExceptionHandler("/Home/Error");
-                // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
                 app.UseHsts();
             }
 
@@ -79,7 +80,6 @@ namespace LaGilap
             });
 
             app.UseRouting();
-                app.UseRouting();
 
             app.UseAuthentication();
             app.UseAuthorization();
@@ -90,7 +90,7 @@ namespace LaGilap
                 pattern: "{controller=Home}/{action=Index}/{id?}")
                 .WithStaticAssets();
             app.MapRazorPages()
-               .WithStaticAssets();
+                .WithStaticAssets();
 
             await app.RunAsync();
         }

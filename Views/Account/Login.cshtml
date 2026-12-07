@@ -1,32 +1,84 @@
-﻿@model LaGilap.Models.LoginViewModel
-@{
-    ViewData["Title"] = "Login";
+﻿@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Sign In — LAGILAP";
 }
 
-<h1>Login</h1>
+<div class="py-4 d-flex flex-column align-items-center justify-content-center">
+    <section class="w-100 bg-white rounded-4 p-4 p-md-5 shadow-sm d-flex flex-column gap-4"
+             style="max-width: 480px; border: 1px solid var(--lagilap-border, #DEC0BE);">
+        <div class="d-flex flex-column gap-1">
+            <span class="fw-semibold text-uppercase"
+                  style="color: var(--lagilap-gold, #7C5800); font-size: 11px; letter-spacing: 0.3px;">
+                PUP Lagoon Food &amp; Latag Portal
+            </span>
+            <h1 class="font-display m-0"
+                style="color: var(--lagilap-maroon, #74121D); font-size: clamp(28px, 3vw, 34px); line-height: 1.15; letter-spacing: -0.25px;">
+                Sign In to LAGILAP
+            </h1>
+            <p class="m-0" style="color: var(--lagilap-muted, #574241); font-size: 14px; line-height: 20px;">
+                Enter your account credentials to order ahead, manage your stall, or post daily Latag items.
+            </p>
+        </div>
 
-<div class="row">
-    <div class="col-md-5">
-        <form asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]" method="post">
-            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 px-3 small mb-0 rounded-3"></div>
 
-            <div class="mb-3">
-                <label asp-for="Email" class="form-label"></label>
-                <input asp-for="Email" class="form-control" />
-                <span asp-validation-for="Email" class="text-danger"></span>
-            </div>
-            <div class="mb-3">
-                <label asp-for="Password" class="form-label"></label>
-                <input asp-for="Password" class="form-control" />
-                <span asp-validation-for="Password" class="text-danger"></span>
-            </div>
-            <div class="form-check mb-3">
-                <input asp-for="RememberMe" class="form-check-input" />
-                <label asp-for="RememberMe" class="form-check-label"></label>
+        <form asp-controller="Account" asp-action="Login" method="post" class="d-flex flex-column gap-3">
+            @Html.AntiForgeryToken()
+
+            <div>
+                <label for="Email" class="form-label fw-semibold mb-1"
+                       style="color: var(--lagilap-ink, #1B1C16); font-size: 12px; letter-spacing: 0.25px;">
+                    Email Address
+                </label>
+                <input id="Email" name="Email" type="email" autocomplete="username" required
+                       placeholder="you@iskolarngbayan.pup.edu.ph"
+                       class="form-control rounded-3 px-3 py-2"
+                       style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE); font-size: 14px;" />
             </div>
 
-            <button type="submit" class="btn btn-primary">Login</button>
-            <a asp-action="Register" class="btn btn-link">Create an account</a>
+            <div>
+                <label for="Password" class="form-label fw-semibold mb-1"
+                       style="color: var(--lagilap-ink, #1B1C16); font-size: 12px; letter-spacing: 0.25px;">
+                    Password
+                </label>
+                <input id="Password" name="Password" type="password" autocomplete="current-password" required
+                       placeholder="Enter your password"
+                       class="form-control rounded-3 px-3 py-2"
+                       style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE); font-size: 14px;" />
+            </div>
+
+            <div class="d-flex align-items-center justify-content-between gap-2 pt-1">
+                <div class="form-check m-0">
+                    <input id="RememberMe" name="RememberMe" type="checkbox" value="true" class="form-check-input"
+                           style="border-color: var(--lagilap-outline, #8A7170);" />
+                    <label for="RememberMe" class="form-check-label small"
+                           style="color: var(--lagilap-muted, #574241);">
+                        Remember me
+                    </label>
+                </div>
+
+                <a asp-controller="Stalls" asp-action="Index"
+                   class="small fw-semibold text-decoration-none"
+                   style="color: var(--lagilap-muted, #574241);">
+                    Browse as Guest &rarr;
+                </a>
+            </div>
+
+            <button type="submit"
+                    class="btn lagilap-btn-primary rounded-pill w-100 py-2 fw-semibold mt-1"
+                    style="font-size: 14px; letter-spacing: 0.25px;">
+                Sign In
+            </button>
         </form>
-    </div>
+
+        <div class="pt-3 text-center small"
+             style="border-top: 1px solid var(--lagilap-border, #DEC0BE); color: var(--lagilap-muted, #574241);">
+            New to LAGILAP?
+            <a asp-controller="Account" asp-action="Register"
+               class="fw-semibold text-decoration-none ms-1"
+               style="color: var(--lagilap-maroon, #74121D);">
+                Create an account
+            </a>
+        </div>
+    </section>
 </div>
