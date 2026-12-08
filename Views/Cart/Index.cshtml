@@ -6,7 +6,8 @@
     var pendingOrders = Model?.ToList() ?? new List<Order>();
     var activeOrders = ViewBag.ActiveOrders as List<Order> ?? new List<Order>();
     var cartMessage = TempData["CartMessage"] as string;
-    var defaultPickup = DateTime.Now.AddMinutes(15).ToString("HH:mm");
+    var cartError = TempData["CartError"] as string;
+    var now = LaGilap.Services.PickupSlots.ManilaNow();
 }
 
 <div class="py-4 d-flex flex-column gap-4">
@@ -34,10 +35,21 @@
         </div>
     }
 
+    @if (!string.IsNullOrEmpty(cartError))
+    {
+        <div class="alert alert-danger py-2 px-3 small rounded-3 m-0">
+            @cartError
+        </div>
+    }
+
     @if (pendingOrders.Any())
     {
         foreach (var order in pendingOrders)
         {
+            var slots = order.Stall != null
+                ? LaGilap.Services.PickupSlots.For(order.Stall, now)
+                : new List<DateTime>();
+
             <section class="bg-white rounded-4 p-4 shadow-sm"
                      style="border: 1px solid var(--lagilap-border, #DEC0BE);">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-3 mb-3"
@@ -96,11 +108,24 @@
 
                     <div>
                         <label for="pickupTime-@order.OrderId" class="form-label small fw-semibold mb-1">
-                            Preferred Pickup Time
+                            Pickup Time
                         </label>
-                        <input type="time" id="pickupTime-@order.OrderId" name="pickupTime"
-                               value="@defaultPickup" class="form-control form-control-sm rounded-3"
-                               style="max-width: 170px;" />
+                        @if (slots.Any())
+                        {
+                            <select id="pickupTime-@order.OrderId" name="pickupTime"
+                                    class="form-select form-select-sm rounded-3" style="max-width: 220px;">
+                                @foreach (var slot in slots)
+                                {
+                                    <option value="@(slot.ToString("yyyy-MM-dd'T'HH:mm"))">
+                                        @(slot.Date == now.Date ? "Today" : "Tomorrow"), @slot.ToString("h:mm tt")
+                                    </option>
+                                }
+                            </select>
+                        }
+                        else
+                        {
+                            <div class="small text-danger">This stall has no pickup times available right now.</div>
+                        }
                     </div>
 
                     <div class="d-flex align-items-center gap-3">
@@ -110,7 +135,8 @@
                                 &#8369;@order.TotalAmount.ToString("0.00")
                             </div>
                         </div>
-                        <button type="submit" class="btn lagilap-btn-primary rounded-pill px-4 py-2 fw-semibold">
+                        <button type="submit" class="btn lagilap-btn-primary rounded-pill px-4 py-2 fw-semibold"
+                                disabled="@(!slots.Any())">
                             Place Pickup Order &rarr;
                         </button>
                     </div>
