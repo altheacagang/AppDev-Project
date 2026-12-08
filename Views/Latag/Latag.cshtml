@@ -1,6 +1,9 @@
-﻿@{
+﻿@model IEnumerable<LaGilap.Models.Latag>
+@using System.Security.Claims
+@{
     Layout = "_Layout";
     ViewData["Title"] = "Student Latag Marketplace — LAGILAP";
+    var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 }
 
 <div class="py-3 d-flex flex-column gap-4">
@@ -16,194 +19,87 @@
             </p>
         </div>
 
-        <a asp-controller="Latag" asp-action="Dashboard"
-           class="btn rounded-pill px-4 py-2 fw-semibold text-decoration-none flex-shrink-0"
-           style="background: #FEBF3C; color: #412D00; font-size: 13px; letter-spacing: 0.25px;">
-            + Post Your Latag
-        </a>
+        @if (User.Identity != null && User.Identity.IsAuthenticated)
+        {
+            <a asp-controller="Latag" asp-action="Dashboard"
+               class="btn rounded-pill px-4 py-2 fw-semibold text-decoration-none flex-shrink-0"
+               style="background: #FEBF3C; color: #412D00; font-size: 13px; letter-spacing: 0.25px;">
+                + Post Your Latag
+            </a>
+        }
     </div>
 
-    <!-- Live Preview Cart Banner (Client-Side UI Feedback) -->
-    <div id="latag-cart-toast"
-         class="d-none rounded-4 px-4 py-2 d-flex align-items-center justify-content-between"
-         style="background: #FFEDEC; border: 1px solid var(--lagilap-border); color: #410008;">
-        <span class="small fw-semibold" id="latag-cart-toast-text">Added to cart!</span>
-        <span class="font-mono-code small fw-semibold" id="latag-cart-count-badge">Preview Cart: 0 items</span>
-    </div>
-
-    <!-- 2-Column Structured Card Grid -->
-    <section class="row g-4" aria-label="Student Latag Offerings">
-        <!-- Latag Item 1 -->
-        <div class="col-lg-6">
-            <article class="latag-market-card h-100 rounded-4 bg-white p-3 d-flex align-items-center justify-content-between gap-3">
-                <div class="d-flex align-items-center gap-3 min-w-0">
-                    <div class="latag-thumb rounded-3 flex-shrink-0 d-flex align-items-center justify-content-center fw-semibold"
-                         style="background: #FFF3D1; color: #7C5800;">
-                        MANGO
-                    </div>
-                    <div class="d-flex flex-column gap-1 min-w-0">
-                        <h2 class="m-0 fw-semibold text-truncate"
-                            style="color: var(--lagilap-ink); font-size: 18px; line-height: 24px;">
-                            Mango Graham Balls (6 pcs)
-                        </h2>
-                        <p class="m-0 text-truncate"
-                           style="color: var(--lagilap-muted); font-size: 12px; line-height: 16px; letter-spacing: 0.1px;">
-                            By Camille B. &bull; Near Lagoon Bridge
-                        </p>
-                        <div class="d-flex align-items-center gap-2 pt-1">
-                            <span class="rounded-pill px-2 py-1 fw-semibold"
-                                  style="background: #FFEED8; color: #412D00; font-size: 11px; line-height: 14px; letter-spacing: 0.3px;">
-                                8 stocks left
-                            </span>
-                            <span class="font-mono-code fw-semibold"
-                                  style="color: var(--lagilap-maroon); font-size: 13px; line-height: 18px;">
-                                ₱65.00
-                            </span>
-                        </div>
-                    </div>
-                </div>
-                <button type="button"
-                        class="btn lagilap-btn-primary rounded-pill px-3 py-2 fw-semibold flex-shrink-0 text-nowrap js-add-latag-cart"
-                        data-item="Mango Graham Balls (6 pcs)"
-                        style="font-size: 12px; letter-spacing: 0.25px;">
-                    + Add to Cart
-                </button>
-            </article>
+    <!-- Dynamic Card Grid from Database -->
+    @if (Model == null || !Model.Any())
+    {
+        <div class="bg-white rounded-4 p-5 text-center" style="border: 1px solid var(--lagilap-border);">
+            <h2 class="h5 fw-semibold mb-1" style="color: var(--lagilap-ink);">No active latag posts yet</h2>
+            <p class="small mb-0" style="color: var(--lagilap-muted);">
+                Check back later or post your own daily offering!
+            </p>
         </div>
+    }
+    else
+    {
+        <section class="row g-4" aria-label="Student Latag Offerings">
+            @foreach (var item in Model)
+            {
+                var badgeText = item.Title.Length >= 5
+                    ? item.Title.Substring(0, 5).ToUpper()
+                    : item.Title.ToUpper();
+                var posterName = !string.IsNullOrWhiteSpace(item.PostedBy?.FullName)
+                    ? item.PostedBy.FullName
+                    : (item.PostedBy?.UserName ?? "Iskolar Seller");
 
-        <!-- Latag Item 2 -->
-        <div class="col-lg-6">
-            <article class="latag-market-card h-100 rounded-4 bg-white p-3 d-flex align-items-center justify-content-between gap-3">
-                <div class="d-flex align-items-center gap-3 min-w-0">
-                    <div class="latag-thumb rounded-3 flex-shrink-0 d-flex align-items-center justify-content-center fw-semibold"
-                         style="background: #F6F4E9; color: #74121D;">
-                        LATTE
-                    </div>
-                    <div class="d-flex flex-column gap-1 min-w-0">
-                        <h2 class="m-0 fw-semibold text-truncate"
-                            style="color: var(--lagilap-ink); font-size: 18px; line-height: 24px;">
-                            Iced Spanish Latte (16oz)
-                        </h2>
-                        <p class="m-0 text-truncate"
-                           style="color: var(--lagilap-muted); font-size: 12px; line-height: 16px; letter-spacing: 0.1px;">
-                            By Marco R. &bull; North Bench Shade
-                        </p>
-                        <div class="d-flex align-items-center gap-2 pt-1">
-                            <span class="rounded-pill px-2 py-1 fw-semibold"
-                                  style="background: #D9F5E5; color: #0D3D24; font-size: 11px; line-height: 14px; letter-spacing: 0.3px;">
-                                12 stocks left
-                            </span>
-                            <span class="font-mono-code fw-semibold"
-                                  style="color: var(--lagilap-maroon); font-size: 13px; line-height: 18px;">
-                                ₱55.00
-                            </span>
+                <div class="col-lg-6">
+                    <article class="latag-market-card h-100 rounded-4 bg-white p-3 d-flex align-items-center justify-content-between gap-3">
+                        <div class="d-flex align-items-center gap-3 min-w-0">
+                            <div class="latag-thumb rounded-3 flex-shrink-0 d-flex align-items-center justify-content-center fw-semibold"
+                                 style="background: #FFF3D1; color: #7C5800;">
+                                @badgeText
+                            </div>
+                            <div class="d-flex flex-column gap-1 min-w-0">
+                                <h2 class="m-0 fw-semibold text-truncate"
+                                    style="color: var(--lagilap-ink); font-size: 18px; line-height: 24px;">
+                                    @item.Title
+                                </h2>
+                                <p class="m-0 text-truncate"
+                                   style="color: var(--lagilap-muted); font-size: 12px; line-height: 16px; letter-spacing: 0.1px;">
+                                    By @posterName @(!string.IsNullOrWhiteSpace(item.Description) ? $"• {item.Description}" : "")
+                                </p>
+                                <div class="d-flex align-items-center gap-2 pt-1">
+                                    @if (item.ExpiresAt.HasValue)
+                                    {
+                                        <span class="rounded-pill px-2 py-1 fw-semibold"
+                                              style="background: #FFEED8; color: #412D00; font-size: 11px; line-height: 14px; letter-spacing: 0.3px;">
+                                            Until @item.ExpiresAt.Value.ToLocalTime().ToString("MMM dd, h:mm tt")
+                                        </span>
+                                    }
+                                    <span class="font-mono-code fw-semibold"
+                                          style="color: var(--lagilap-maroon); font-size: 13px; line-height: 18px;">
+                                        ₱@((item.Price ?? 0).ToString("N2"))
+                                    </span>
+                                </div>
+                            </div>
                         </div>
-                    </div>
-                </div>
-                <button type="button"
-                        class="btn lagilap-btn-primary rounded-pill px-3 py-2 fw-semibold flex-shrink-0 text-nowrap js-add-latag-cart"
-                        data-item="Iced Spanish Latte (16oz)"
-                        style="font-size: 12px; letter-spacing: 0.25px;">
-                    + Add to Cart
-                </button>
-            </article>
-        </div>
 
-        <!-- Latag Item 3 -->
-        <div class="col-lg-6">
-            <article class="latag-market-card h-100 rounded-4 bg-white p-3 d-flex align-items-center justify-content-between gap-3">
-                <div class="d-flex align-items-center gap-3 min-w-0">
-                    <div class="latag-thumb rounded-3 flex-shrink-0 d-flex align-items-center justify-content-center fw-semibold"
-                         style="background: #FFEDEC; color: #74121D;">
-                        SUSHI
-                    </div>
-                    <div class="d-flex flex-column gap-1 min-w-0">
-                        <h2 class="m-0 fw-semibold text-truncate"
-                            style="color: var(--lagilap-ink); font-size: 18px; line-height: 24px;">
-                            Mini Baked Sushi Tray
-                        </h2>
-                        <p class="m-0 text-truncate"
-                           style="color: var(--lagilap-muted); font-size: 12px; line-height: 16px; letter-spacing: 0.1px;">
-                            By Alyssa S. &bull; East Lagoon Steps
-                        </p>
-                        <div class="d-flex align-items-center gap-2 pt-1">
-                            <span class="rounded-pill px-2 py-1 fw-semibold"
-                                  style="background: #FFEED8; color: #412D00; font-size: 11px; line-height: 14px; letter-spacing: 0.3px;">
-                                4 stocks left
-                            </span>
-                            <span class="font-mono-code fw-semibold"
-                                  style="color: var(--lagilap-maroon); font-size: 13px; line-height: 18px;">
-                                ₱90.00
-                            </span>
+                        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                            @if (currentUserId != null && (item.PostedById == currentUserId || User.IsInRole("Admin")))
+                            {
+                                <form asp-controller="Latag" asp-action="Delete" asp-route-id="@item.LatagId" method="post" class="m-0">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit"
+                                            class="btn btn-sm rounded-pill px-3 py-2 fw-semibold"
+                                            style="background: #FFDAD6; color: #410002; font-size: 12px;"
+                                            onclick="return confirm('Delete this latag post?');">
+                                        Delete
+                                    </button>
+                                </form>
+                            }
                         </div>
-                    </div>
+                    </article>
                 </div>
-                <button type="button"
-                        class="btn lagilap-btn-primary rounded-pill px-3 py-2 fw-semibold flex-shrink-0 text-nowrap js-add-latag-cart"
-                        data-item="Mini Baked Sushi Tray"
-                        style="font-size: 12px; letter-spacing: 0.25px;">
-                    + Add to Cart
-                </button>
-            </article>
-        </div>
-
-        <!-- Latag Item 4 -->
-        <div class="col-lg-6">
-            <article class="latag-market-card h-100 rounded-4 bg-white p-3 d-flex align-items-center justify-content-between gap-3">
-                <div class="d-flex align-items-center gap-3 min-w-0">
-                    <div class="latag-thumb rounded-3 flex-shrink-0 d-flex align-items-center justify-content-center fw-semibold"
-                         style="background: #D9F5E5; color: #0D3D24;">
-                        BUKO
-                    </div>
-                    <div class="d-flex flex-column gap-1 min-w-0">
-                        <h2 class="m-0 fw-semibold text-truncate"
-                            style="color: var(--lagilap-ink); font-size: 18px; line-height: 24px;">
-                            Chilled Buko Pandan Cup
-                        </h2>
-                        <p class="m-0 text-truncate"
-                           style="color: var(--lagilap-muted); font-size: 12px; line-height: 16px; letter-spacing: 0.1px;">
-                            By Jeric V. &bull; Near Gate Arch
-                        </p>
-                        <div class="d-flex align-items-center gap-2 pt-1">
-                            <span class="rounded-pill px-2 py-1 fw-semibold"
-                                  style="background: #D9F5E5; color: #0D3D24; font-size: 11px; line-height: 14px; letter-spacing: 0.3px;">
-                                15 stocks left
-                            </span>
-                            <span class="font-mono-code fw-semibold"
-                                  style="color: var(--lagilap-maroon); font-size: 13px; line-height: 18px;">
-                                ₱40.00
-                            </span>
-                        </div>
-                    </div>
-                </div>
-                <button type="button"
-                        class="btn lagilap-btn-primary rounded-pill px-3 py-2 fw-semibold flex-shrink-0 text-nowrap js-add-latag-cart"
-                        data-item="Chilled Buko Pandan Cup"
-                        style="font-size: 12px; letter-spacing: 0.25px;">
-                    + Add to Cart
-                </button>
-            </article>
-        </div>
-    </section>
+            }
+        </section>
+    }
 </div>
-
-@section Scripts {
-    <script>
-        (function() {
-            let count = 0;
-            const toast = document.getElementById('latag-cart-toast');
-            const toastText = document.getElementById('latag-cart-toast-text');
-            const countBadge = document.getElementById('latag-cart-count-badge');
-
-            document.querySelectorAll('.js-add-latag-cart').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    count++;
-                    const itemName = btn.dataset.item || 'Latag item';
-                    toast.classList.remove('d-none');
-                    toastText.textContent = `Added "${itemName}" to cart.`;
-                    countBadge.textContent = `Preview Cart: ${count} item${count === 1 ? '' : 's'}`;
-                });
-            });
-        })();
-    </script>
-}
