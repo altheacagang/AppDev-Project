@@ -1,0 +1,834 @@
+﻿@using LaGilap.Models
+@{
+    Layout = null;
+    var isLatag = string.Equals(Context.Request.Query["type"], "latag", StringComparison.OrdinalIgnoreCase);
+    ViewData["Title"] = (isLatag ? "Student Latag Portal" : "Stall Owner Portal") + " — LAGILAP";
+
+    var stall = ViewBag.Stall as Stall ?? new Stall
+    {
+        StallName = isLatag ? "Kuya Marco's Daily Latag" : "Ate Nena's Sisig Hub",
+        Landmark = isLatag ? "Latag Spot #02 · Lagoon Shade" : "Stall #04 · East Walkway",
+        Description = isLatag
+            ? "Freshly packed graham cups, sandwiches, and iced coffee for afternoon classes."
+            : "Sizzling pork sisig, tofu sisig budget meals, and iced gulaman combos for PUPians.",
+        OpenTime = new TimeSpan(8, 0, 0),
+        CloseTime = new TimeSpan(18, 0, 0),
+        Latitude = 14.5979m,
+        Longitude = 121.0108m
+    };
+
+    var products = ViewBag.Products as List<Product> ?? new List<Product>();
+    var statusMessage = TempData["StatusMessage"] as string;
+
+    var openText = stall.OpenTime.HasValue ? DateTime.Today.Add(stall.OpenTime.Value).ToString("h:mm tt") : "8:00 AM";
+    var closeText = stall.CloseTime.HasValue ? DateTime.Today.Add(stall.CloseTime.Value).ToString("h:mm tt") : "6:00 PM";
+    var hoursDisplay = $"{openText} – {closeText}";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"]</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <style>
+        :root {
+            --panel-bg: #F6F4E9;
+            --sidebar-bg: #FFFDF7;
+            --card-bg: #FFFDF9;
+            --maroon: #6B0F1A;
+            --maroon-hover: #520A13;
+            --maroon-soft: #F7E8EA;
+            --gold: #F5B82E;
+            --ink: #1F1A1A;
+            --muted: #6E5D5C;
+            --line: #E5D5D3;
+            --pond-bg: #DDF2F8;
+            --pond-line: #4EA8C7;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--panel-bg);
+            color: var(--ink);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        .portal-shell {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* Left Sidebar */
+        .portal-sidebar {
+            width: 240px;
+            flex-shrink: 0;
+            background: var(--sidebar-bg);
+            border-right: 1px solid var(--line);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px 14px;
+        }
+
+        .brand-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 4px 10px 20px;
+        }
+
+        .brand-badge {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: var(--maroon);
+            color: #fff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 14px;
+        }
+
+        .brand-title {
+            font-weight: 800;
+            font-size: 14px;
+            letter-spacing: 0.4px;
+            color: var(--ink);
+            line-height: 1.1;
+        }
+
+        .brand-sub {
+            font-size: 11px;
+            color: var(--muted);
+        }
+
+        .portal-nav {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .portal-nav-link {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: none;
+            background: transparent;
+            text-decoration: none;
+            color: var(--ink);
+            font-size: 13.5px;
+            font-weight: 500;
+            text-align: left;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+
+            .portal-nav-link:hover {
+                background: #EFECE0;
+                color: var(--ink);
+            }
+
+            .portal-nav-link.active {
+                background: var(--maroon-soft);
+                color: var(--maroon);
+                font-weight: 600;
+            }
+
+        .sidebar-footer {
+            padding-top: 16px;
+            border-top: 1px solid #EFE6E4;
+        }
+
+        .btn-logout-flat {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: transparent;
+            border: none;
+            padding: 10px 14px;
+            border-radius: 10px;
+            color: var(--ink);
+            font-size: 13.5px;
+            font-weight: 500;
+            text-align: left;
+            cursor: pointer;
+        }
+
+            .btn-logout-flat:hover {
+                background: #EFECE0;
+            }
+
+        /* Main Workspace */
+        .portal-main {
+            flex: 1;
+            padding: 28px 34px;
+            max-width: 1200px;
+        }
+
+        .portal-heading {
+            font-size: 26px;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+            margin: 0 0 4px;
+            color: var(--ink);
+        }
+
+        .portal-subtitle {
+            font-size: 13px;
+            color: var(--muted);
+            margin: 0 0 22px;
+        }
+
+        .workspace-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(320px, 1fr));
+            gap: 24px;
+            align-items: start;
+        }
+
+        .panel-card {
+            background: var(--card-bg);
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            padding: 24px;
+        }
+
+        .card-title-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+        }
+
+        .card-heading {
+            font-size: 17px;
+            font-weight: 700;
+            margin: 0;
+            color: var(--maroon);
+        }
+
+        .coord-readout {
+            font-size: 11.5px;
+            color: var(--muted);
+            font-weight: 600;
+        }
+
+        .field-label {
+            display: block;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--ink);
+            margin-bottom: 6px;
+        }
+
+        .lagilap-input,
+        .lagilap-textarea,
+        .lagilap-select {
+            width: 100%;
+            background: #F4F2E6;
+            border: 1px solid #DFD5D3;
+            border-radius: 10px;
+            padding: 9px 12px;
+            font-size: 13px;
+            color: var(--ink);
+        }
+
+            .lagilap-input:focus,
+            .lagilap-textarea:focus,
+            .lagilap-select:focus {
+                outline: none;
+                border-color: var(--maroon);
+                background: #fff;
+            }
+
+        .lagilap-textarea {
+            min-height: 84px;
+            resize: vertical;
+        }
+
+        .btn-save-maroon {
+            background: var(--maroon);
+            color: #fff;
+            border: none;
+            border-radius: 999px;
+            padding: 9px 20px;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+            .btn-save-maroon:hover {
+                background: var(--maroon-hover);
+            }
+
+        .btn-update-gold {
+            background: var(--gold);
+            color: var(--ink);
+            border: none;
+            border-radius: 999px;
+            padding: 9px 20px;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+            .btn-update-gold:hover {
+                filter: brightness(0.96);
+            }
+
+        /* Lagoon Sketch Map */
+        .map-help {
+            font-size: 12px;
+            color: var(--muted);
+            margin: 0 0 14px;
+        }
+
+        .lagoon-sketch-box {
+            position: relative;
+            width: 100%;
+            height: 235px;
+            border-radius: 12px;
+            border: 1px dashed #C7B8B6;
+            background: #F8F7F0;
+            overflow: hidden;
+            cursor: crosshair;
+            margin-bottom: 16px;
+        }
+
+        .lagoon-path-svg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .lagoon-pond {
+            position: absolute;
+            left: 55%;
+            top: 52%;
+            transform: translate(-50%, -50%);
+            width: 112px;
+            height: 68px;
+            border-radius: 50%;
+            background: var(--pond-bg);
+            border: 1.5px dashed var(--pond-line);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            color: #286B85;
+            pointer-events: none;
+        }
+
+        .stall-pin-wrapper {
+            position: absolute;
+            left: 28%;
+            top: 32%;
+            transform: translate(-50%, -85%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .stall-pin-tag {
+            background: #FFFDF9;
+            border: 1px solid #D9C3C1;
+            border-radius: 999px;
+            padding: 2px 9px;
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--ink);
+            margin-bottom: 4px;
+            white-space: nowrap;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+        }
+
+        .stall-pin-circle {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: var(--maroon);
+            border: 3px solid var(--gold);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 700;
+            box-shadow: 0 3px 8px rgba(107, 15, 26, 0.25);
+        }
+
+        .order-ticket {
+            background: #F4F2E6;
+            border: 1px solid #DFD5D3;
+            border-radius: 12px;
+            padding: 14px 16px;
+        }
+
+        @@media (max-width: 900px) {
+            .portal-shell {
+                flex-direction: column;
+            }
+
+            .portal-sidebar {
+                width: 100%;
+                border-right: none;
+                border-bottom: 1px solid var(--line);
+            }
+
+            .workspace-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="portal-shell">
+        <!-- Sidebar -->
+        <aside class="portal-sidebar">
+            <div>
+                <div class="brand-box">
+                    <span class="brand-badge">L</span>
+                    <div>
+                        <div class="brand-title">LAGILAP</div>
+                        <div class="brand-sub">@(isLatag ? "Student Latag Portal" : "Stall Owner Portal")</div>
+                    </div>
+                </div>
+
+                <nav class="portal-nav">
+                    <button type="button" class="portal-nav-link active" data-tab="orders-menu">
+                        <span>Orders &amp; Menu</span>
+                    </button>
+                    <button type="button" class="portal-nav-link" data-tab="stall-info">
+                        <span>@(isLatag ? "Latag Information" : "Stall Information")</span>
+                    </button>
+                    <button type="button" class="portal-nav-link" data-tab="reviews">
+                        <span>Student Reviews</span>
+                    </button>
+                </nav>
+            </div>
+
+            <div class="sidebar-footer">
+                <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn-logout-flat">
+                        <span>&rarr; Log Out</span>
+                    </button>
+                </form>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="portal-main">
+            <div id="saveAlert" class="alert alert-success py-2 px-3 small rounded-3 @(string.IsNullOrEmpty(statusMessage) ? "d-none" : "") mb-3">
+                @statusMessage
+            </div>
+
+            <!-- TAB 1: Shop Orders & Editable Menu -->
+            <div id="tab-orders-menu" class="portal-tab-panel">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                    <h1 class="portal-heading">Shop Orders &amp; Menu Management</h1>
+                    <a asp-controller="Stalls" asp-action="Index" class="btn btn-sm rounded-pill px-3 fw-semibold text-decoration-none"
+                       style="background: #FFFDF9; border: 1px solid var(--line); color: var(--maroon);">
+                        View Student Shop &rarr;
+                    </a>
+                </div>
+                <p class="portal-subtitle">
+                    Manage incoming student pickup orders for <strong>@stall.StallName</strong> and edit menu products shown to students.
+                </p>
+
+                <div class="workspace-grid">
+                    <!-- Left Card: Incoming Customer Orders -->
+                    <section class="panel-card">
+                        <div class="card-title-row">
+                            <h2 class="card-heading">Incoming Shop Orders</h2>
+                            <span class="coord-readout">2 Active Orders</span>
+                        </div>
+
+                        <div class="d-flex flex-column gap-3">
+                            <div class="order-ticket">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-bold" style="color: var(--maroon); font-size: 13px;">Order #1042 &middot; Juan Dela Cruz</span>
+                                    <span class="badge rounded-pill" style="background: #FFEED8; color: #7C5800;">Preparing</span>
+                                </div>
+                                <div class="small mb-2">2x Pork Sisig Meal, 1x Iced Gulaman &middot; <strong>&#8369;170.00</strong></div>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="small" style="color: var(--muted);">Pickup: 12:15 PM (GCash Paid)</span>
+                                    <button type="button" class="btn-save-maroon py-1 px-3 order-status-btn">Mark Ready for Pickup</button>
+                                </div>
+                            </div>
+
+                            <div class="order-ticket">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-bold" style="color: var(--maroon); font-size: 13px;">Order #1043 &middot; Maria Santos</span>
+                                    <span class="badge rounded-pill" style="background: #E8F5E9; color: #1B5E20;">Ready for Pickup</span>
+                                </div>
+                                <div class="small mb-2">1x Tofu Sisig Budget Meal &middot; <strong>&#8369;65.00</strong></div>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="small" style="color: var(--muted);">Pickup: 12:20 PM (Cash on Pickup)</span>
+                                    <button type="button" class="btn-update-gold py-1 px-3 order-status-btn">Complete Pickup</button>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Right Card: Editable Shop Menu (Products) -->
+                    <section class="panel-card">
+                        <div class="card-title-row">
+                            <h2 class="card-heading">Your Shop Menu</h2>
+                            <button type="button" class="btn-save-maroon py-1 px-3" id="toggleAddMenuFormBtn">+ Add Item</button>
+                        </div>
+
+                        <!-- Add New Product Form -->
+                        <form asp-controller="Owner" asp-action="CreateMenu" method="post" id="addMenuForm"
+                              class="p-3 rounded-3 mb-3 d-none" style="background: #F4F2E6; border: 1px solid var(--line);">
+                            @Html.AntiForgeryToken()
+                            <div class="row g-2 mb-2">
+                                <div class="col-sm-6">
+                                    <label class="field-label">Product Name</label>
+                                    <input type="text" name="ProductName" class="lagilap-input" placeholder="e.g., Chicken Sisig w/ Rice" required />
+                                </div>
+                                <div class="col-sm-3">
+                                    <label class="field-label">Price (&#8369;)</label>
+                                    <input type="number" step="0.01" min="0.10" name="Price" class="lagilap-input" placeholder="75.00" required />
+                                </div>
+                                <div class="col-sm-3">
+                                    <label class="field-label">Status</label>
+                                    <select name="IsAvailable" class="lagilap-select">
+                                        <option value="true">Available</option>
+                                        <option value="false">Unavailable</option>
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <label class="field-label">Short Description</label>
+                                    <input type="text" name="Description" class="lagilap-input" placeholder="Optional notes shown to students" />
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-end gap-2">
+                                <button type="button" class="btn btn-sm btn-link text-decoration-none" style="color: var(--muted);" id="cancelAddMenuBtn">Cancel</button>
+                                <button type="submit" class="btn-save-maroon py-1 px-3">Save Item</button>
+                            </div>
+                        </form>
+
+                        <div class="table-responsive">
+                            <table class="table align-middle mb-0" style="font-size: 13px;">
+                                <thead>
+                                    <tr style="color: var(--muted); border-bottom: 1px solid var(--line);">
+                                        <th>Menu Item</th>
+                                        <th>Price</th>
+                                        <th>Availability</th>
+                                        <th class="text-end">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @if (products.Any())
+                                    {
+                                        foreach (var item in products)
+                                        {
+                                            <tr>
+                                                <td>
+                                                    <div class="fw-semibold">@item.ProductName</div>
+                                                    @if (!string.IsNullOrWhiteSpace(item.Description))
+                                                    {
+                                                        <div class="small" style="color: var(--muted);">@item.Description</div>
+                                                    }
+                                                </td>
+                                                <td>&#8369;@item.Price.ToString("0.00")</td>
+                                                <td>
+                                                    <span class="badge rounded-pill"
+                                                          style="@(item.IsAvailable ? "background:#E8F5E9;color:#1B5E20;" : "background:#FFEDEC;color:#74121D;")">
+                                                        @(item.IsAvailable ? "Available" : "Unavailable")
+                                                    </span>
+                                                </td>
+                                                <td class="text-end">
+                                                    <button type="button" class="btn btn-sm btn-link text-decoration-none fw-semibold p-0 me-2 edit-menu-btn"
+                                                            style="color: var(--maroon);"
+                                                            data-id="@item.ProductId"
+                                                            data-name="@item.ProductName"
+                                                            data-desc="@item.Description"
+                                                            data-price="@item.Price"
+                                                            data-available="@item.IsAvailable.ToString().ToLower()">
+                                                        Edit
+                                                    </button>
+                                                    <form asp-controller="Owner" asp-action="DeleteMenu" method="post" class="d-inline m-0">
+                                                        @Html.AntiForgeryToken()
+                                                        <input type="hidden" name="id" value="@item.ProductId" />
+                                                        <button type="submit" class="btn btn-sm btn-link text-decoration-none p-0" style="color: var(--muted);">Delete</button>
+                                                    </form>
+                                                </td>
+                                            </tr>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <tr>
+                                            <td class="fw-semibold">Pork Sisig w/ Rice</td>
+                                            <td>&#8369;75.00</td>
+                                            <td><span class="badge rounded-pill" style="background: #E8F5E9; color: #1B5E20;">Available</span></td>
+                                            <td class="text-end" style="color: var(--muted);">Click + Add Item to save</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="fw-semibold">Tofu Sisig Budget Meal</td>
+                                            <td>&#8369;65.00</td>
+                                            <td><span class="badge rounded-pill" style="background: #E8F5E9; color: #1B5E20;">Available</span></td>
+                                            <td class="text-end" style="color: var(--muted);">Click + Add Item to save</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="fw-semibold">Iced Gulaman (16oz)</td>
+                                            <td>&#8369;20.00</td>
+                                            <td><span class="badge rounded-pill" style="background: #FFF3E0; color: #E65100;">Low Stock</span></td>
+                                            <td class="text-end" style="color: var(--muted);">Click + Add Item to save</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Inline Edit Product Form -->
+                        <form asp-controller="Owner" asp-action="EditMenu" method="post" id="editMenuForm"
+                              class="p-3 rounded-3 mt-3 d-none" style="background: #FFFDF7; border: 1px solid var(--maroon);">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" id="EditProductId" name="ProductId" />
+                            <div class="small fw-bold mb-2" style="color: var(--maroon);">Edit Menu Item</div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-sm-6">
+                                    <label class="field-label">Product Name</label>
+                                    <input type="text" id="EditProductName" name="ProductName" class="lagilap-input" required />
+                                </div>
+                                <div class="col-sm-3">
+                                    <label class="field-label">Price (&#8369;)</label>
+                                    <input type="number" step="0.01" min="0.10" id="EditProductPrice" name="Price" class="lagilap-input" required />
+                                </div>
+                                <div class="col-sm-3">
+                                    <label class="field-label">Status</label>
+                                    <select id="EditProductAvailable" name="IsAvailable" class="lagilap-select">
+                                        <option value="true">Available</option>
+                                        <option value="false">Unavailable</option>
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <label class="field-label">Description</label>
+                                    <input type="text" id="EditProductDescription" name="Description" class="lagilap-input" />
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-end gap-2">
+                                <button type="button" class="btn btn-sm btn-link text-decoration-none" style="color: var(--muted);" id="cancelEditMenuBtn">Cancel</button>
+                                <button type="submit" class="btn-update-gold py-1 px-3">Update Item</button>
+                            </div>
+                        </form>
+                    </section>
+                </div>
+            </div>
+
+            <!-- TAB 2: Stall / Latag Information & Map Pin -->
+            <div id="tab-stall-info" class="portal-tab-panel d-none">
+                <h1 class="portal-heading">@(isLatag ? "Latag Information & Map Pin" : "Stall Information & Map Pin")</h1>
+                <p class="portal-subtitle">
+                    Update your stall profile (FR-011) and set your pin location on the Lagoon sketch map (AC-024).
+                </p>
+
+                <div class="workspace-grid">
+                    <section class="panel-card">
+                        <h2 class="card-heading mb-3">@(isLatag ? "Latag Profile" : "Stall Profile")</h2>
+
+                        <form asp-controller="Owner" asp-action="SaveStallInfo" method="post">
+                            @Html.AntiForgeryToken()
+
+                            <div class="mb-3">
+                                <label for="StallName" class="field-label">@(isLatag ? "Latag / Seller Name" : "Stall Name")</label>
+                                <input id="StallName" name="StallName" type="text" class="lagilap-input"
+                                       value="@stall.StallName" required />
+                            </div>
+
+                            <div class="row g-2 mb-3">
+                                <div class="col-sm-6">
+                                    <label for="Landmark" class="field-label">@(isLatag ? "Lagoon Spot / Zone" : "Stall Number / Zone")</label>
+                                    <input id="Landmark" name="Landmark" type="text" class="lagilap-input"
+                                           value="@(stall.Landmark ?? "Stall #04 · East Walkway")" />
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="field-label">Operating Hours</label>
+                                    <input type="text" class="lagilap-input" value="@hoursDisplay" readonly />
+                                </div>
+                            </div>
+
+                            <div class="mb-4">
+                                <label for="Description" class="field-label">@(isLatag ? "Latag Description" : "Stall Description")</label>
+                                <textarea id="Description" name="Description" class="lagilap-textarea">@stall.Description</textarea>
+                            </div>
+
+                            <button type="submit" class="btn-save-maroon">
+                                @(isLatag ? "Save Latag Information" : "Save Stall Information")
+                            </button>
+                        </form>
+                    </section>
+
+                    <section class="panel-card">
+                        <div class="card-title-row">
+                            <h2 class="card-heading">Map Pin Location</h2>
+                            <span class="coord-readout" id="coordReadout">X: 28% &middot; Y: 32%</span>
+                        </div>
+
+                        <p class="map-help">
+                            Click anywhere on the Lagoon sketch map to update your pin position.
+                        </p>
+
+                        <form asp-controller="Owner" asp-action="UpdateMapPin" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" id="Latitude" name="Latitude" value="@(stall.Latitude ?? 14.5979m)" />
+                            <input type="hidden" id="Longitude" name="Longitude" value="@(stall.Longitude ?? 121.0108m)" />
+
+                            <div class="lagoon-sketch-box" id="lagoonSketchMap" title="Click to place your pin">
+                                <svg class="lagoon-path-svg" viewBox="0 0 400 235" preserveAspectRatio="none">
+                                    <path d="M 55 215 Q 95 110 185 65 T 355 85"
+                                          fill="none" stroke="#CEC4BE" stroke-width="14" stroke-linecap="round" />
+                                    <path d="M 55 215 Q 95 110 185 65 T 355 85"
+                                          fill="none" stroke="#FFFDF9" stroke-width="2" stroke-dasharray="5 5" />
+                                </svg>
+
+                                <div class="lagoon-pond">LAGOON POND</div>
+
+                                <div class="stall-pin-wrapper" id="stallPin">
+                                    <span class="stall-pin-tag">@(isLatag ? "Your Latag" : "Your Stall")</span>
+                                    <span class="stall-pin-circle">&#9906;</span>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn-update-gold">
+                                Update Map Pin
+                            </button>
+                        </form>
+                    </section>
+                </div>
+            </div>
+
+            <!-- TAB 3: Verified Student Reviews -->
+            <div id="tab-reviews" class="portal-tab-panel d-none">
+                <h1 class="portal-heading">Verified Student Reviews</h1>
+                <p class="portal-subtitle">
+                    Feedback from verified PUP students who completed pickup orders from your shop.
+                </p>
+
+                <section class="panel-card" style="max-width: 720px;">
+                    <div class="order-ticket">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-bold" style="font-size: 13px;">Verified PUP Student &middot; &#9733;&#9733;&#9733;&#9733;&#9733;</span>
+                            <span class="small" style="color: var(--muted);">Today, 11:40 AM</span>
+                        </div>
+                        <p class="small m-0">Fast pickup right after my 10:30 AM class! Generous serving and hot sisig.</p>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        (function() {
+            const navButtons = document.querySelectorAll('.portal-nav-link[data-tab]');
+            const tabPanels = document.querySelectorAll('.portal-tab-panel');
+
+            navButtons.forEach(btn => {
+                btn.addEventListener('click', function() {
+                    navButtons.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+
+                    const targetId = 'tab-' + btn.dataset.tab;
+                    tabPanels.forEach(panel => {
+                        panel.classList.toggle('d-none', panel.id !== targetId);
+                    });
+                });
+            });
+
+            // Add / Edit Product Form Toggles
+            const addMenuForm = document.getElementById('addMenuForm');
+            const editMenuForm = document.getElementById('editMenuForm');
+
+            document.getElementById('toggleAddMenuFormBtn').addEventListener('click', function() {
+                addMenuForm.classList.toggle('d-none');
+                editMenuForm.classList.add('d-none');
+            });
+
+            document.getElementById('cancelAddMenuBtn').addEventListener('click', function() {
+                addMenuForm.classList.add('d-none');
+            });
+
+            document.querySelectorAll('.edit-menu-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.getElementById('EditProductId').value = btn.dataset.id;
+                    document.getElementById('EditProductName').value = btn.dataset.name;
+                    document.getElementById('EditProductDescription').value = btn.dataset.desc || '';
+                    document.getElementById('EditProductPrice').value = btn.dataset.price;
+                    document.getElementById('EditProductAvailable').value = btn.dataset.available;
+                    editMenuForm.classList.remove('d-none');
+                    addMenuForm.classList.add('d-none');
+                });
+            });
+
+            document.getElementById('cancelEditMenuBtn').addEventListener('click', function() {
+                editMenuForm.classList.add('d-none');
+            });
+
+            // Lagoon Sketch Map Pin Placement
+            const sketchMap = document.getElementById('lagoonSketchMap');
+            const stallPin = document.getElementById('stallPin');
+            const coordReadout = document.getElementById('coordReadout');
+            const latInput = document.getElementById('Latitude');
+            const lngInput = document.getElementById('Longitude');
+
+            function setPinPosition(xPct, yPct) {
+                const clampedX = Math.max(8, Math.min(92, Math.round(xPct)));
+                const clampedY = Math.max(15, Math.min(88, Math.round(yPct)));
+                stallPin.style.left = clampedX + '%';
+                stallPin.style.top = clampedY + '%';
+                coordReadout.textContent = `X: ${clampedX}% · Y: ${clampedY}%`;
+
+                // Map sketch percentage to Lagoon latitude/longitude range
+                latInput.value = (14.5960 + (clampedY / 100) * 0.0040).toFixed(6);
+                lngInput.value = (121.0090 + (clampedX / 100) * 0.0040).toFixed(6);
+            }
+
+            sketchMap.addEventListener('click', function(e) {
+                const rect = sketchMap.getBoundingClientRect();
+                const xPct = ((e.clientX - rect.left) / rect.width) * 100;
+                const yPct = ((e.clientY - rect.top) / rect.height) * 100;
+                setPinPosition(xPct, yPct);
+            });
+
+            document.querySelectorAll('.order-status-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const card = btn.closest('.order-ticket');
+                    const badge = card.querySelector('.badge');
+                    if (btn.textContent.includes('Ready')) {
+                        badge.textContent = 'Ready for Pickup';
+                        badge.style.background = '#E8F5E9';
+                        badge.style.color = '#1B5E20';
+                        btn.textContent = 'Complete Pickup';
+                        btn.className = 'btn-update-gold py-1 px-3 order-status-btn';
+                    } else {
+                        badge.textContent = 'Completed';
+                        badge.style.background = '#ECEBE1';
+                        badge.style.color = '#574241';
+                        btn.disabled = true;
+                        btn.textContent = 'Picked Up';
+                    }
+                });
+            });
+        })();
+    </script>
+</body>
+</html>

@@ -1,306 +1,313 @@
-﻿@model LaGilap.Models.RegisterViewModel
-@{
+﻿@{
     Layout = "_Layout";
-    ViewData["Title"] = "Create Account";
+    ViewData["Title"] = "Create Account — LAGILAP";
 }
 
-<div class="d-flex justify-content-end align-items-center gap-4 pt-1 pb-2">
-    <a asp-controller="Account" asp-action="Login"
-       class="fw-semibold text-decoration-none"
-       style="color: var(--lagilap-muted); font-size: 14px; letter-spacing: 0.25px;">
-        Sign In
-    </a>
-    <a asp-controller="Home" asp-action="Index"
-       class="fw-semibold text-decoration-none"
-       style="color: var(--lagilap-maroon); font-size: 14px; letter-spacing: 0.25px;">
-        Continue as Guest &rarr;
-    </a>
-</div>
-
-<div class="row g-4 align-items-start py-2">
-    <div class="col-lg-5 d-flex flex-column gap-3">
-        <div>
-            <div class="text-uppercase fw-semibold"
-                 style="color: var(--lagilap-maroon); font-size: 11px; line-height: 14px; letter-spacing: 0.55px;">
-                STEP 1 &middot; CHOOSE YOUR ROLE
-            </div>
-            <h1 class="font-display m-0"
-                style="color: var(--lagilap-maroon); font-size: 40px; line-height: 48px;">
-                Create Account
-            </h1>
-            <p class="small mb-0" style="color: var(--lagilap-muted); line-height: 20px;">
-                Register as a Student, Lagoon Stall Owner, or Student Seller (Daily Latag).
-            </p>
-        </div>
-
-        <div class="d-flex flex-column gap-2 pt-1" id="lagilap-role-cards">
-            <div class="lagilap-role-card d-flex align-items-center gap-3 p-3 bg-white rounded-4 shadow-sm"
-                 data-role="Student"
-                 data-eyebrow="REGISTERING AS STUDENT"
-                 data-heading="Student Account Details"
-                 data-badge="Student"
-                 data-submit-text="Create Student Account"
-                 style="cursor: pointer; outline: 2px solid var(--lagilap-maroon); outline-offset: -2px;">
-                <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
-                     style="width: 48px; height: 48px; background: var(--lagilap-maroon);">
-                    <span class="rounded-1" style="width: 16px; height: 16px; background: #ffffff; display: inline-block;"></span>
-                </div>
-                <div class="flex-grow-1">
-                    <div class="fw-semibold" style="color: var(--lagilap-maroon); font-size: 16px; line-height: 22px;">
-                        Student
-                    </div>
-                    <div style="color: var(--lagilap-muted); font-size: 12px; line-height: 16px; letter-spacing: 0.10px;">
-                        Order ahead, pick up at Lagoon, and post verified reviews.
-                    </div>
-                </div>
-            </div>
-
-            <div class="lagilap-role-card d-flex align-items-center gap-3 p-3 bg-white rounded-4 shadow-sm"
-                 data-role="Owner"
-                 data-eyebrow="REGISTERING AS STALL OWNER"
-                 data-heading="Stall Owner Account Details"
-                 data-badge="Stall Owner"
-                 data-submit-text="Create Stall Owner Account"
-                 style="cursor: pointer; outline: 1px solid var(--lagilap-border); outline-offset: -1px;">
-                <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
-                     style="width: 48px; height: 48px; background: #F0EEE3;">
-                    <span class="rounded-1" style="width: 16px; height: 16px; background: var(--lagilap-maroon); display: inline-block;"></span>
-                </div>
-                <div class="flex-grow-1">
-                    <div class="fw-semibold" style="color: var(--lagilap-ink); font-size: 16px; line-height: 22px;">
-                        Stall Owner
-                    </div>
-                    <div style="color: var(--lagilap-muted); font-size: 12px; line-height: 16px; letter-spacing: 0.10px;">
-                        Manage your Lagoon stall info, map pin, menu CRUD, and orders.
-                    </div>
-                </div>
-            </div>
-
-            <div class="lagilap-role-card d-flex align-items-center gap-3 p-3 bg-white rounded-4 shadow-sm"
-                 data-role="Latag"
-                 data-eyebrow="REGISTERING AS STUDENT SELLER (LATAG)"
-                 data-heading="Student Seller Account Details"
-                 data-badge="Student Seller"
-                 data-submit-text="Create Seller Account"
-                 style="cursor: pointer; outline: 1px solid var(--lagilap-border); outline-offset: -1px;">
-                <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
-                     style="width: 48px; height: 48px; background: #FFEED8;">
-                    <span class="rounded-1" style="width: 16px; height: 16px; background: #412D00; display: inline-block;"></span>
-                </div>
-                <div class="flex-grow-1">
-                    <div class="fw-semibold" style="color: var(--lagilap-ink); font-size: 16px; line-height: 22px;">
-                        Student Seller (Latag)
-                    </div>
-                    <div style="color: var(--lagilap-muted); font-size: 12px; line-height: 16px; letter-spacing: 0.10px;">
-                        Post daily student food offerings, prices, and Lagoon spot.
-                    </div>
-                </div>
-            </div>
-        </div>
+<div class="py-4">
+    <div class="d-flex justify-content-end align-items-center gap-3 mb-3">
+        <a asp-controller="Account" asp-action="Login"
+           class="small fw-semibold text-decoration-none"
+           style="color: var(--lagilap-ink, #1B1C16);">
+            Sign In
+        </a>
+        <a asp-controller="Stalls" asp-action="Index"
+           class="small fw-semibold text-decoration-none"
+           style="color: var(--lagilap-ink, #1B1C16);">
+            Continue as Guest &rarr;
+        </a>
     </div>
 
-    <div class="col-lg-7">
-        <form asp-controller="Account" asp-action="Register" method="post" enctype="multipart/form-data"
-              class="bg-white rounded-4 shadow-sm p-4 p-md-5 d-flex flex-column gap-4"
-              style="outline: 1px solid var(--lagilap-border); outline-offset: -1px;">
-
-            <input type="hidden" id="SelectedRoleInput" name="SelectedRole" value="Student" />
-
-            <div class="d-flex justify-content-between align-items-start pb-3"
-                 style="border-bottom: 1px solid var(--lagilap-border);">
-                <div>
-                    <div id="form-role-eyebrow" class="text-uppercase fw-semibold"
-                         style="color: var(--lagilap-maroon); font-size: 11px; line-height: 14px; letter-spacing: 0.55px;">
-                        REGISTERING AS STUDENT
-                    </div>
-                    <h2 id="form-role-heading" class="font-display m-0"
-                        style="color: var(--lagilap-ink); font-size: 24px; line-height: 30px;">
-                        Student Account Details
-                    </h2>
-                </div>
-                <span id="form-role-badge" class="rounded-pill px-3 py-1 fw-semibold"
-                      style="background: #FFEDEC; color: #410008; font-size: 11px; line-height: 14px; letter-spacing: 0.30px;">
-                    Student
+    <div class="row g-4 align-items-start">
+        <!-- Left Column: Step 1 Role Selection -->
+        <div class="col-lg-5 d-flex flex-column gap-3">
+            <div>
+                <span class="fw-semibold text-uppercase d-block mb-1"
+                      style="color: var(--lagilap-maroon, #74121D); font-size: 11px; letter-spacing: 0.4px;">
+                    STEP 1 &middot; CHOOSE YOUR ROLE
                 </span>
+                <h1 class="font-display m-0"
+                    style="color: var(--lagilap-maroon, #74121D); font-size: clamp(30px, 3.2vw, 38px); line-height: 1.15;">
+                    Create Account
+                </h1>
+                <p class="mt-1 mb-0" style="color: var(--lagilap-muted, #574241); font-size: 14px;">
+                    Register as a Student, Lagoon Stall Owner, or Student Seller (Daily Latag).
+                </p>
             </div>
 
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <label for="FullName" class="form-label fw-semibold mb-1"
-                           style="color: var(--lagilap-ink); font-size: 12px; line-height: 16px; letter-spacing: 0.25px;">
-                        Full Name
-                    </label>
-                    <input id="FullName" name="FullName" type="text" required
-                           placeholder="Marco Reyes"
-                           class="form-control px-3 py-2"
-                           style="background: #F6F4E9; border: 1px solid var(--lagilap-border); border-radius: 12px; color: var(--lagilap-ink); font-size: 14px;" />
-                </div>
-                <div class="col-md-6">
-                    <label for="Email" class="form-label fw-semibold mb-1"
-                           style="color: var(--lagilap-ink); font-size: 12px; line-height: 16px; letter-spacing: 0.25px;">
-                        Email Address
-                    </label>
-                    <input id="Email" name="Email" type="email" required
-                           placeholder="you@iskolarngbayan.pup.edu.ph"
-                           class="form-control px-3 py-2"
-                           style="background: #F6F4E9; border: 1px solid var(--lagilap-border); border-radius: 12px; color: var(--lagilap-ink); font-size: 14px;" />
-                </div>
-            </div>
-
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <label for="Password" class="form-label fw-semibold mb-1"
-                           style="color: var(--lagilap-ink); font-size: 12px; line-height: 16px; letter-spacing: 0.25px;">
-                        Create Password
-                    </label>
-                    <input id="Password" name="Password" type="password" required minlength="8"
-                           placeholder="At least 8 characters"
-                           class="form-control px-3 py-2"
-                           style="background: #F6F4E9; border: 1px solid var(--lagilap-border); border-radius: 12px; color: var(--lagilap-ink); font-size: 14px;" />
-                </div>
-                <div class="col-md-6">
-                    <label for="ConfirmPassword" class="form-label fw-semibold mb-1"
-                           style="color: var(--lagilap-ink); font-size: 12px; line-height: 16px; letter-spacing: 0.25px;">
-                        Confirm Password
-                    </label>
-                    <input id="ConfirmPassword" name="ConfirmPassword" type="password" required minlength="8"
-                           placeholder="Re-enter password"
-                           class="form-control px-3 py-2"
-                           style="background: #F6F4E9; border: 1px solid var(--lagilap-border); border-radius: 12px; color: var(--lagilap-ink); font-size: 14px;" />
-                </div>
-            </div>
-
-            <div class="pt-3 d-flex flex-column gap-3" style="border-top: 1px solid var(--lagilap-border);">
-                <div id="student-role-fields" class="d-flex flex-column gap-3">
+            <div class="d-flex flex-column gap-3" id="role-cards">
+                <button type="button" data-role="Student"
+                        class="role-option-card active text-start bg-white rounded-4 p-3 d-flex align-items-center gap-3"
+                        style="border: 2px solid var(--lagilap-maroon, #74121D);">
+                    <span class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                          style="width: 44px; height: 44px; background: var(--lagilap-maroon, #74121D); color: #FFFFFF; font-weight: 700;">
+                        S
+                    </span>
                     <div>
-                        <label for="StudentNumber" class="form-label fw-semibold mb-1"
-                               style="color: var(--lagilap-ink); font-size: 12px; line-height: 16px; letter-spacing: 0.25px;">
-                            Student Number
-                        </label>
-                        <input id="StudentNumber" name="StudentNumber" type="text"
-                               placeholder="2023-04192-MN-0"
-                               class="form-control font-mono-code px-3 py-2"
-                               style="background: #F6F4E9; border: 1px solid var(--lagilap-border); border-radius: 12px; color: var(--lagilap-ink); font-size: 13px;" />
-            </div>
+                        <div class="fw-bold" style="color: var(--lagilap-ink, #1B1C16); font-size: 15px;">Student</div>
+                        <div class="small" style="color: var(--lagilap-muted, #574241);">
+                            Order ahead, pick up at Lagoon, and post verified reviews.
+                        </div>
+                    </div>
+                </button>
 
+                <button type="button" data-role="Owner"
+                        class="role-option-card text-start bg-white rounded-4 p-3 d-flex align-items-center gap-3"
+                        style="border: 1.5px solid var(--lagilap-border, #DEC0BE);">
+                    <span class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                          style="width: 44px; height: 44px; background: #FFEDEC; color: var(--lagilap-maroon, #74121D); font-weight: 700;">
+                        O
+                    </span>
                     <div>
-                        <label class="form-label fw-semibold mb-1"
-                               style="color: var(--lagilap-ink); font-size: 12px; line-height: 16px; letter-spacing: 0.25px;">
-                            Upload Proof of Identity as PUPian
-                        </label>
-                        <label for="ProofFile"
-                               class="d-flex align-items-center gap-3 p-3 w-100 m-0"
-                               style="background: #F6F4E9; border-radius: 20px; border: 1.5px dashed #8A7170; cursor: pointer;">
-                            <span class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
-                                  style="width: 40px; height: 40px; background: var(--lagilap-maroon);">
-                                <span class="rounded-1" style="width: 16px; height: 16px; background: #ffffff; display: inline-block;"></span>
-                            </span>
-                            <span class="d-flex flex-column">
-                                <span id="proof-file-label" class="fw-semibold"
-                                      style="color: var(--lagilap-ink); font-size: 12px; line-height: 16px; letter-spacing: 0.25px;">
-                                    Click to select your Student ID or COR
-                                </span>
-                                <span style="color: var(--lagilap-muted); font-size: 12px; line-height: 16px; letter-spacing: 0.10px;">
-                                    Submitted for Admin verification (JPG, PNG, PDF)
-                                </span>
-                            </span>
-                        </label>
-                        <input id="ProofFile" name="ProofFile" type="file" accept=".jpg,.jpeg,.png,.pdf" class="d-none" />
-            </div>
-            <div class="mb-3">
-                <label asp-for="ContactNumber" class="form-label"></label>
-                <input asp-for="ContactNumber" class="form-control" placeholder="09xxxxxxxxx" />
-                <span asp-validation-for="ContactNumber" class="text-danger"></span>
-            </div>
+                        <div class="fw-bold" style="color: var(--lagilap-ink, #1B1C16); font-size: 15px;">Stall Owner</div>
+                        <div class="small" style="color: var(--lagilap-muted, #574241);">
+                            Manage your Lagoon stall info, map pin, menu CRUD, and orders.
+                        </div>
+                    </div>
+                </button>
 
-                <div id="owner-role-fields" class="d-none">
-                    <label for="StallName" class="form-label fw-semibold mb-1"
-                           style="color: var(--lagilap-ink); font-size: 12px; line-height: 16px; letter-spacing: 0.25px;">
-                        Lagoon Stall Name
-                    </label>
-                    <input id="StallName" name="StallName" type="text"
-                           placeholder="e.g., Ate Nena's Sisig Hub (Stall #04)"
-                           class="form-control px-3 py-2"
-                           style="background: #F6F4E9; border: 1px solid var(--lagilap-border); border-radius: 12px; color: var(--lagilap-ink); font-size: 14px;" />
-            </div>
-            <div class="mb-3">
-                <label asp-for="Password" class="form-label"></label>
-                <input asp-for="Password" class="form-control" />
-                <span asp-validation-for="Password" class="text-danger"></span>
-            </div>
-
-            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 pt-2">
-                <div style="font-size: 12px; line-height: 16px; letter-spacing: 0.10px;">
-                    <span style="color: var(--lagilap-muted);">Already registered? </span>
-                    <a asp-controller="Account" asp-action="Login" class="fw-semibold text-decoration-none"
-                       style="color: var(--lagilap-maroon);">Sign In</a>
-            </div>
-
-                <button id="create-account-submit-btn" type="submit"
-                        class="btn text-white fw-semibold px-4 rounded-pill border-0"
-                        style="min-width: 240px; height: 44px; background: linear-gradient(180deg, #74121D 0%, #410008 100%); box-shadow: 0px 2px 6px -1px rgba(229, 169, 38, 0.25), 0px 6px 18px -4px rgba(116, 18, 29, 0.35); font-size: 14px; letter-spacing: 0.25px;">
-                    Create Student Account
+                <button type="button" data-role="Latag"
+                        class="role-option-card text-start bg-white rounded-4 p-3 d-flex align-items-center gap-3"
+                        style="border: 1.5px solid var(--lagilap-border, #DEC0BE);">
+                    <span class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                          style="width: 44px; height: 44px; background: #FFEED8; color: #7C5800; font-weight: 700;">
+                        L
+                    </span>
+                    <div>
+                        <div class="fw-bold" style="color: var(--lagilap-ink, #1B1C16); font-size: 15px;">Student Seller (Latag)</div>
+                        <div class="small" style="color: var(--lagilap-muted, #574241);">
+                            Post daily student food offerings, prices, and Lagoon spot.
+                        </div>
+                    </div>
                 </button>
             </div>
-        </form>
+        </div>
+
+        <!-- Right Column: Account Details Form -->
+        <div class="col-lg-7">
+            <section class="bg-white rounded-4 p-4 p-md-5 shadow-sm"
+                     style="border: 1px solid var(--lagilap-border, #DEC0BE);">
+                <div class="d-flex align-items-start justify-content-between gap-2 pb-3 mb-3"
+                     style="border-bottom: 1px solid var(--lagilap-border, #DEC0BE);">
+                    <div>
+                        <span id="role-subtitle" class="fw-semibold text-uppercase d-block"
+                              style="color: var(--lagilap-maroon, #74121D); font-size: 11px; letter-spacing: 0.4px;">
+                            REGISTERING AS STUDENT
+                        </span>
+                        <h2 id="role-heading" class="fw-bold m-0"
+                            style="color: var(--lagilap-ink, #1B1C16); font-size: 22px;">
+                            Student Account Details
+                        </h2>
+                    </div>
+                    <span id="role-pill" class="rounded-pill px-3 py-1 fw-semibold"
+                          style="background: #FFEDEC; color: var(--lagilap-maroon, #74121D); font-size: 12px;">
+                        Student
+                    </span>
+                </div>
+
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 px-3 small rounded-3"></div>
+
+                <form asp-controller="Account" asp-action="Register" method="post" enctype="multipart/form-data" class="d-flex flex-column gap-3">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="SelectedRole" name="SelectedRole" value="Student" />
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="FullName" class="form-label fw-semibold mb-1"
+                                   style="color: var(--lagilap-ink, #1B1C16); font-size: 12px;">
+                                Full Name
+                            </label>
+                            <input id="FullName" name="FullName" type="text" required
+                                   placeholder="Marco Reyes"
+                                   class="form-control rounded-3 px-3 py-2"
+                                   style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE); font-size: 14px;" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="Email" class="form-label fw-semibold mb-1"
+                                   style="color: var(--lagilap-ink, #1B1C16); font-size: 12px;">
+                                Email Address
+                            </label>
+                            <input id="Email" name="Email" type="email" autocomplete="username" required
+                                   placeholder="you@iskolarngbayan.pup.edu.ph"
+                                   class="form-control rounded-3 px-3 py-2"
+                                   style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE); font-size: 14px;" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="Password" class="form-label fw-semibold mb-1"
+                                   style="color: var(--lagilap-ink, #1B1C16); font-size: 12px;">
+                                Create Password
+                            </label>
+                            <input id="Password" name="Password" type="password" autocomplete="new-password" required
+                                   placeholder="At least 8 characters"
+                                   class="form-control rounded-3 px-3 py-2"
+                                   style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE); font-size: 14px;" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="ConfirmPassword" class="form-label fw-semibold mb-1"
+                                   style="color: var(--lagilap-ink, #1B1C16); font-size: 12px;">
+                                Confirm Password
+                            </label>
+                            <input id="ConfirmPassword" name="ConfirmPassword" type="password" autocomplete="new-password" required
+                                   placeholder="Re-enter password"
+                                   class="form-control rounded-3 px-3 py-2"
+                                   style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE); font-size: 14px;" />
+                        </div>
+
+                        <!-- Student / Latag Number Field -->
+                        <div class="col-12" id="field-student-number">
+                            <label for="StudentNumber" class="form-label fw-semibold mb-1"
+                                   style="color: var(--lagilap-ink, #1B1C16); font-size: 12px;">
+                                Student Number
+                            </label>
+                            <input id="StudentNumber" name="StudentNumber" type="text"
+                                   placeholder="2023-04192-MN-0"
+                                   class="form-control rounded-3 px-3 py-2"
+                                   style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE); font-size: 14px;" />
+                        </div>
+
+                        <!-- Student / Latag Proof of Identity Upload Dropzone -->
+                        <div class="col-12" id="field-proof-upload">
+                            <label class="form-label fw-semibold mb-1"
+                                   style="color: var(--lagilap-ink, #1B1C16); font-size: 12px;">
+                                Upload Proof of Identity as PUPian
+                            </label>
+
+                            <label for="ProofFile"
+                                   class="d-flex align-items-center gap-3 p-3 rounded-4 w-100"
+                                   style="cursor: pointer; border: 1.5px dashed #DEC0BE; background: #FFFDF9;">
+                                <span class="rounded-3 d-inline-flex align-items-center justify-content-center flex-shrink-0 fw-bold"
+                                      style="width: 38px; height: 38px; background: var(--lagilap-maroon, #74121D); color: #FFFFFF; font-size: 15px;">
+                                    &#128196;
+                                </span>
+                                <div class="min-w-0 flex-grow-1">
+                                    <div id="proof-file-label" class="fw-semibold small" style="color: var(--lagilap-ink, #1B1C16);">
+                                        Click to select your Student ID or COR
+                                    </div>
+                                    <div class="small" style="color: var(--lagilap-muted, #574241); font-size: 12px;">
+                                        Submitted for Admin verification (JPG, PNG, PDF)
+                                    </div>
+                                </div>
+                            </label>
+
+                            <input id="ProofFile" name="ProofFile" type="file"
+                                   accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+                                   class="d-none" required />
+                        </div>
+
+                        <!-- Stall Owner Name Field -->
+                        <div class="col-12 d-none" id="field-stall-name">
+                            <label for="StallName" class="form-label fw-semibold mb-1"
+                                   style="color: var(--lagilap-ink, #1B1C16); font-size: 12px;">
+                                Lagoon Stall Name
+                            </label>
+                            <input id="StallName" name="StallName" type="text"
+                                   placeholder="e.g., Ate Lorna's Silog & Meals"
+                                   class="form-control rounded-3 px-3 py-2"
+                                   style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE); font-size: 14px;" />
+                        </div>
+                    </div>
+
+                    <!-- Submit Footer Inside <form> -->
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pt-3 mt-2"
+                         style="border-top: 1px solid var(--lagilap-border, #DEC0BE);">
+                        <a asp-controller="Account" asp-action="Login"
+                           class="small fw-semibold text-decoration-none"
+                           style="color: var(--lagilap-maroon, #74121D);">
+                            Already registered? Sign In
+                        </a>
+
+                        <button type="submit" id="submit-register-btn"
+                                class="btn lagilap-btn-primary rounded-pill px-5 py-2 fw-semibold"
+                                style="font-size: 14px; letter-spacing: 0.25px;">
+                            Create Student Account
+                        </button>
+                    </div>
+                </form>
+            </section>
+        </div>
     </div>
 </div>
 
 @section Scripts {
     <script>
-        (function() {
-            const cards = document.querySelectorAll('.lagilap-role-card');
-            const roleInput = document.getElementById('SelectedRoleInput');
-            const eyebrow = document.getElementById('form-role-eyebrow');
-            const heading = document.getElementById('form-role-heading');
-            const badge = document.getElementById('form-role-badge');
-            const submitBtn = document.getElementById('create-account-submit-btn');
-            const studentFields = document.getElementById('student-role-fields');
-            const ownerFields = document.getElementById('owner-role-fields');
-            const proofInput = document.getElementById('ProofFile');
-            const proofLabel = document.getElementById('proof-file-label');
+        (function () {
+            const roleConfig = {
+                Student: {
+                    subtitle: 'REGISTERING AS STUDENT',
+                    heading: 'Student Account Details',
+                    pill: 'Student',
+                    submitText: 'Create Student Account',
+                    showStudentNumber: true,
+                    showProofUpload: true,
+                    showStallName: false
+                    },
+                    Owner: {
+                    subtitle: 'REGISTERING AS STALL OWNER',
+                    heading: 'Stall Owner Account Details',
+                    pill: 'Stall Owner',
+                    submitText: 'Create Stall Owner Account',
+                            showStudentNumber: false,
+                    showProofUpload: false,
+                        showStallName: true
+                        },
+                    Latag: {
+                        subtitle: 'REGISTERING AS STUDENT SELLER (LATAG)',
+                    heading: 'Student Seller (Latag) Account Details',
+                            pill: 'Student Latag',
+                    submitText: 'Create Student Latag Account',
+                    showStudentNumber: true,
+                    showProofUpload: true,
+                    showStallName: false
+                        }
+                    };
 
-            cards.forEach(function(card) {
-                card.addEventListener('click', function() {
-                    const role = card.dataset.role;
-                    roleInput.value = role;
+                 const cards = document.querySelectorAll('.role-option-card');
+                 const selectedRoleInput = document.getElementById('SelectedRole');
+                    const subtitleEl = document.getElementById('role-subtitle');
+                  const headingEl = document.getElementById('role-heading');
+                       const pillEl = document.getElementById('role-pill');
+                 const submitBtn = document.getElementById('submit-register-btn');
+                  const studentField = document.getElementById('field-student-number');
+                     const proofField = document.getElementById('field-proof-upload');
+                     const proofInput = document.getElementById('ProofFile');
+                const proofLabel = document.getElementById('proof-file-label');
+                const stallField = document.getElementById('field-stall-name');
 
-                    cards.forEach(function(c) {
-                        c.style.outline = '1px solid var(--lagilap-border)';
-                        c.style.outlineOffset = '-1px';
-                        const titleEl = c.querySelector('.flex-grow-1 > div:first-child');
-                        if (titleEl) titleEl.style.color = 'var(--lagilap-ink)';
-                    });
-
-                    card.style.outline = '2px solid var(--lagilap-maroon)';
-                    card.style.outlineOffset = '-2px';
-                    const activeTitle = card.querySelector('.flex-grow-1 > div:first-child');
-                    if (activeTitle) activeTitle.style.color = 'var(--lagilap-maroon)';
-
-                    eyebrow.textContent = card.dataset.eyebrow;
-                    heading.textContent = card.dataset.heading;
-                    badge.textContent = card.dataset.badge;
-                    submitBtn.textContent = card.dataset.submitText;
-
-                    if (role === 'Owner') {
-                        ownerFields.classList.remove('d-none');
-                        studentFields.classList.add('d-none');
-                    } else {
-                        ownerFields.classList.add('d-none');
-                        studentFields.classList.remove('d-none');
-                    }
-                });
-            });
-
-            if (proofInput && proofLabel) {
-                proofInput.addEventListener('change', function() {
-                    if (proofInput.files && proofInput.files.length > 0) {
-                        proofLabel.textContent = proofInput.files[0].name;
+                    proofInput?.addEventListener('change', function () {
+                if (this.files && this.files.length > 0) {
+                    proofLabel.textContent = 'Selected: ' + this.files[0].name;
                     } else {
                         proofLabel.textContent = 'Click to select your Student ID or COR';
-                    }
-                });
-            }
-        })();
+                        }
+                    });
+
+                cards.forEach(card => {
+                card.addEventListener('click', () => {
+                    const role = card.getAttribute('data-role');
+                        const cfg = roleConfig[role];
+                            if (!cfg) return;
+
+                            cards.forEach(c => {
+                                c.style.border = '1.5px solid var(--lagilap-border, #DEC0BE)';
+                            });
+                            card.style.border = '2px solid var(--lagilap-maroon, #74121D)';
+
+                            selectedRoleInput.value = role;
+                            subtitleEl.textContent = cfg.subtitle;
+                            headingEl.textContent = cfg.heading;
+                            pillEl.textContent = cfg.pill;
+                            submitBtn.textContent = cfg.submitText;
+
+                            studentField.classList.toggle('d-none', !cfg.showStudentNumber);
+                            proofField.classList.toggle('d-none', !cfg.showProofUpload);
+                            if (proofInput) {
+                                proofInput.required = cfg.showProofUpload;
+                            }
+                            stallField.classList.toggle('d-none', !cfg.showStallName);
+                        });
+                    });
+                })();
     </script>
 }

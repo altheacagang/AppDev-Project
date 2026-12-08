@@ -1,116 +1,224 @@
-﻿@{
-    ViewData["Title"] = "Student Verifications";
-    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+﻿@using LaGilap.Models
+@model LaGilap.Controllers.AdminController.AdminDashboardViewModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Student & Seller Verifications — LAGILAP";
+    var statusFilter = ViewBag.StatusFilter as string ?? "All";
+    var successMessage = TempData["SuccessMessage"] as string;
+    var errorMessage = TempData["ErrorMessage"] as string;
 }
 
-<section>
-    <h1 class="admin-title">Student Verification Requests</h1>
-    <p class="admin-subtitle">Review submitted Student IDs and update account verification status to Approved or Rejected.</p>
-</section>
-
-<section class="stat-grid">
-    <div class="stat-card">
-        <span class="stat-label">Pending Review</span>
-        <span class="stat-value pending">14</span>
+<div class="py-4 d-flex flex-column gap-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+            <span class="fw-semibold text-uppercase d-block mb-1"
+                  style="color: var(--lagilap-maroon, #74121D); font-size: 11px; letter-spacing: 0.4px;">
+                ADMIN MODERATION &amp; VERIFICATION
+            </span>
+            <h1 class="font-display m-0"
+                style="color: var(--lagilap-maroon, #74121D); font-size: clamp(26px, 3vw, 36px);">
+                PUPian Identity Verifications
+            </h1>
+        </div>
+        <a asp-controller="Stalls" asp-action="Index"
+           class="btn btn-sm rounded-pill px-3 py-2 fw-semibold text-decoration-none"
+           style="background: #FFFDF9; border: 1px solid var(--lagilap-border, #DEC0BE); color: var(--lagilap-maroon, #74121D);">
+            View Lagoon Stalls &rarr;
+        </a>
     </div>
-    <div class="stat-card">
-        <span class="stat-label">Approved Accounts</span>
-        <span class="stat-value approved">312</span>
+
+    @if (!string.IsNullOrEmpty(successMessage))
+    {
+        <div class="alert alert-success py-2 px-3 small rounded-3 m-0">@successMessage</div>
+    }
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger py-2 px-3 small rounded-3 m-0">@errorMessage</div>
+    }
+
+    <!-- KPI Summary Row -->
+    <div class="row g-3">
+        <div class="col-6 col-md-3">
+            <div class="bg-white rounded-4 p-3 shadow-sm" style="border: 1px solid var(--lagilap-border, #DEC0BE);">
+                <div class="small fw-semibold" style="color: var(--lagilap-muted, #574241);">Pending Review</div>
+                <div class="h3 fw-bold m-0" style="color: #7C5800;">@Model.PendingCount</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="bg-white rounded-4 p-3 shadow-sm" style="border: 1px solid var(--lagilap-border, #DEC0BE);">
+                <div class="small fw-semibold" style="color: var(--lagilap-muted, #574241);">Approved</div>
+                <div class="h3 fw-bold m-0" style="color: #0D3D24;">@Model.ApprovedCount</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="bg-white rounded-4 p-3 shadow-sm" style="border: 1px solid var(--lagilap-border, #DEC0BE);">
+                <div class="small fw-semibold" style="color: var(--lagilap-muted, #574241);">Rejected</div>
+                <div class="h3 fw-bold m-0" style="color: var(--lagilap-maroon, #74121D);">@Model.RejectedCount</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="bg-white rounded-4 p-3 shadow-sm" style="border: 1px solid var(--lagilap-border, #DEC0BE);">
+                <div class="small fw-semibold" style="color: var(--lagilap-muted, #574241);">Total Accounts</div>
+                <div class="h3 fw-bold m-0" style="color: var(--lagilap-ink, #1B1C16);">@Model.TotalUsersCount</div>
+            </div>
+        </div>
     </div>
-    <div class="stat-card">
-        <span class="stat-label">Rejected</span>
-        <span class="stat-value rejected">9</span>
-    </div>
-</section>
 
-<section class="verify-table-wrap">
-    <table class="verify-table">
-        <thead>
-            <tr>
-                <th style="width:22%">Student Name</th>
-                <th style="width:21%">Student ID Number</th>
-                <th style="width:19%">Submitted ID</th>
-                <th style="width:15%">Status</th>
-                <th class="text-end">Action</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr data-status="Pending">
-                <td class="student-name">Marco Reyes</td>
-                <td class="student-id font-mono-code">2023-04192-MN-0</td>
-                <td>
-                    <button type="button" class="view-id-btn">
-                        <i class="bi bi-person-vcard"></i><span>View ID Photo</span>
-                    </button>
-                </td>
-                <td><span class="status-badge pending">Pending</span></td>
-                <td class="text-end">
-                    <div class="action-cell">
-                        <button type="button" class="pill-btn approve js-approve-btn">Approve</button>
-                        <button type="button" class="pill-btn reject js-reject-btn">Reject</button>
-                    </div>
-                </td>
-            </tr>
-
-            <tr data-status="Approved">
-                <td class="student-name">Camille Bautista</td>
-                <td class="student-id font-mono-code">2022-11840-MN-0</td>
-                <td>
-                    <button type="button" class="view-id-btn">
-                        <i class="bi bi-person-vcard"></i><span>View ID Photo</span>
-                    </button>
-                </td>
-                <td><span class="status-badge approved">Approved</span></td>
-                <td class="text-end"><span class="action-muted">Verified</span></td>
-            </tr>
-
-            <tr data-status="Rejected">
-                <td class="student-name">Jeric Villanueva</td>
-                <td class="student-id font-mono-code">2024-00921-MN-0</td>
-                <td>
-                    <button type="button" class="view-id-btn">
-                        <i class="bi bi-person-vcard"></i><span>View ID Photo</span>
-                    </button>
-                </td>
-                <td><span class="status-badge rejected">Rejected</span></td>
-                <td class="text-end">
-                    <div class="action-cell">
-                        <button type="button" class="pill-btn rereview js-rereview-btn">Re-review</button>
-                    </div>
-                </td>
-            </tr>
-        </tbody>
-    </table>
-</section>
-
-@section Scripts {
-    <script>
-        (function() {
-            function setStatus(row, status) {
-                var cls = status.toLowerCase();
-                row.dataset.status = status;
-                row.querySelector('.status-badge').className = 'status-badge ' + cls;
-                row.querySelector('.status-badge').textContent = status;
-
-                var cell = row.querySelector('.text-end');
-                if (status === 'Approved') {
-                    cell.innerHTML = '<span class="action-muted">Verified</span>';
-                } else if (status === 'Rejected') {
-                    cell.innerHTML = '<div class="action-cell"><button type="button" class="pill-btn rereview js-rereview-btn">Re-review</button></div>';
-                } else {
-                    cell.innerHTML = '<div class="action-cell">' +
-                        '<button type="button" class="pill-btn approve js-approve-btn">Approve</button>' +
-                        '<button type="button" class="pill-btn reject js-reject-btn">Reject</button></div>';
+    <!-- Verification Queue -->
+    <section class="bg-white rounded-4 p-4 shadow-sm" style="border: 1px solid var(--lagilap-border, #DEC0BE);">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <h2 class="h5 fw-bold m-0" style="color: var(--lagilap-maroon, #74121D);">Verification Queue</h2>
+            <div class="d-flex flex-wrap gap-2">
+                @foreach (var tab in new[] { "All", "Pending", "Approved", "Rejected" })
+                {
+                    var active = string.Equals(statusFilter, tab, StringComparison.OrdinalIgnoreCase);
+                    <a asp-controller="Admin" asp-action="StudentVerifications" asp-route-statusFilter="@tab"
+                       class="btn btn-sm rounded-pill px-3 fw-semibold text-decoration-none @(active ? "lagilap-btn-primary" : "")"
+                       style="@(active ? "" : "background:#F6F4E9;border:1px solid var(--lagilap-border,#DEC0BE);color:var(--lagilap-ink,#1B1C16);")">
+                        @tab
+                    </a>
                 }
-            }
+            </div>
+        </div>
 
-            document.addEventListener('click', function(e) {
-                var row = e.target.closest('tr[data-status]');
-                if (!row) return;
-                if (e.target.closest('.js-approve-btn')) setStatus(row, 'Approved');
-                if (e.target.closest('.js-reject-btn')) setStatus(row, 'Rejected');
-                if (e.target.closest('.js-rereview-btn')) setStatus(row, 'Pending');
-            });
-        })();
-    </script>
-}
+        <div class="table-responsive">
+            <table class="table align-middle mb-0" style="font-size: 14px;">
+                <thead>
+                    <tr style="color: var(--lagilap-muted, #574241); border-bottom: 1px solid var(--lagilap-border, #DEC0BE);">
+                        <th>Student / Seller</th>
+                        <th>Student Number</th>
+                        <th>Proof File</th>
+                        <th>Submitted</th>
+                        <th>Status</th>
+                        <th class="text-end">Moderation</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Verifications.Any())
+                    {
+                        foreach (var v in Model.Verifications)
+                        {
+                            var badgeStyle = v.Status switch
+                            {
+                                VerificationStatus.Approved => "background:#D9F5E5;color:#0D3D24;",
+                                VerificationStatus.Rejected => "background:#FFDAD6;color:#410002;",
+                                _ => "background:#FFEED8;color:#7C5800;"
+                            };
+
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">@(string.IsNullOrWhiteSpace(v.User?.FullName) ? "PUP Applicant" : v.User.FullName)</div>
+                                    <div class="small" style="color: var(--lagilap-muted, #574241);">@(v.User?.Email ?? v.UserId)</div>
+                                </td>
+                                <td class="font-mono-code small fw-semibold">@v.StudentIdNumber</td>
+                                <td>
+                                    @if (!string.IsNullOrWhiteSpace(v.IdImagePath))
+                                    {
+                                        <a asp-controller="Admin" asp-action="ViewIdImage" asp-route-id="@v.VerificationId"
+                                           target="_blank" rel="noopener"
+                                           class="small fw-semibold text-decoration-none"
+                                           style="color: var(--lagilap-maroon, #74121D);">
+                                            Inspect ID / COR &nearr;
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <span class="small" style="color: var(--lagilap-muted, #574241);">None</span>
+                                    }
+                                </td>
+                                <td class="small" style="color: var(--lagilap-muted, #574241);">
+                                    @v.SubmittedAt.ToLocalTime().ToString("MMM dd, yyyy h:mm tt")
+                                </td>
+                                <td>
+                                    <span class="badge rounded-pill px-3 py-1" style="@badgeStyle">@v.Status</span>
+                                </td>
+                                <td class="text-end">
+                                    <form asp-controller="Admin" asp-action="Approve" method="post" class="d-inline m-0 me-1">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@v.VerificationId" />
+                                        <button type="submit" class="btn btn-sm lagilap-btn-primary rounded-pill px-3">
+                                            Approve
+                                        </button>
+                                    </form>
+                                    <form asp-controller="Admin" asp-action="Reject" method="post" class="d-inline m-0">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@v.VerificationId" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+                                            Reject
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center py-4" style="color: var(--lagilap-muted, #574241);">
+                                No verification requests found for this filter.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Account Directory & Suspension Controls -->
+    <section class="bg-white rounded-4 p-4 shadow-sm" style="border: 1px solid var(--lagilap-border, #DEC0BE);">
+        <h2 class="h5 fw-bold mb-3" style="color: var(--lagilap-maroon, #74121D);">Registered Accounts</h2>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0" style="font-size: 14px;">
+                <thead>
+                    <tr style="color: var(--lagilap-muted, #574241); border-bottom: 1px solid var(--lagilap-border, #DEC0BE);">
+                        <th>Name &amp; Email</th>
+                        <th>Role</th>
+                        <th>Account State</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var u in Model.Users)
+                    {
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">@(string.IsNullOrWhiteSpace(u.FullName) ? u.Email : u.FullName)</div>
+                                <div class="small" style="color: var(--lagilap-muted, #574241);">@u.Email</div>
+                            </td>
+                            <td>
+                                <span class="badge rounded-pill" style="background: #F0EEE3; color: #1B1C16;">@u.Role</span>
+                            </td>
+                            <td>
+                                <span class="badge rounded-pill"
+                                      style="@(u.IsSuspended ? "background:#FFDAD6;color:#410002;" : "background:#D9F5E5;color:#0D3D24;")">
+                                    @(u.IsSuspended ? "Suspended" : "Active")
+                                </span>
+                            </td>
+                            <td class="text-end">
+                                @if (u.Role != "Admin")
+                                {
+                                    if (u.IsSuspended)
+                                    {
+                                        <form asp-controller="Admin" asp-action="ActivateUser" method="post" class="d-inline m-0">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="userId" value="@u.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-success rounded-pill px-3">Activate</button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <form asp-controller="Admin" asp-action="SuspendUser" method="post" class="d-inline m-0">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="userId" value="@u.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Suspend</button>
+                                        </form>
+                                    }
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>

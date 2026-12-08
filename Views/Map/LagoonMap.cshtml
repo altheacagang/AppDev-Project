@@ -1,5 +1,50 @@
-﻿@{
-    ViewData["Title"] = "Lagoon Map";
+﻿@using System.Text.Json
+@model IEnumerable<LaGilap.Models.Stall>
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Lagoon Map — LAGILAP";
+
+    var stallList = Model?.ToList() ?? new List<LaGilap.Models.Stall>();
+
+    var pinDtos = stallList.Select(s =>
+    {
+        var availableProducts = s.Products?.Where(p => p.IsAvailable).ToList() ?? new List<LaGilap.Models.Product>();
+        var priceText = availableProducts.Any()
+            ? (availableProducts.Min(p => p.Price) == availableProducts.Max(p => p.Price)
+                ? $"₱{availableProducts.Min(p => p.Price):0.00}"
+                : $"₱{availableProducts.Min(p => p.Price):0.00} – ₱{availableProducts.Max(p => p.Price):0.00}")
+            : "Menu pending";
+
+        var openText = s.OpenTime.HasValue ? DateTime.Today.Add(s.OpenTime.Value).ToString("h:mm tt") : "8:00 AM";
+        var closeText = s.CloseTime.HasValue ? DateTime.Today.Add(s.CloseTime.Value).ToString("h:mm tt") : "6:00 PM";
+
+        var lat = s.Latitude ?? 14.5973m;
+        var lng = s.Longitude ?? 121.0101m;
+
+        // Convert saved Latitude/Longitude back to X% / Y% matching Owner/Index.cshtml
+        var xPct = (int)Math.Clamp(Math.Round(((lng - 121.0090m) / 0.0040m) * 100m), 8m, 92m);
+        var yPct = (int)Math.Clamp(Math.Round(((lat - 14.5960m) / 0.0040m) * 100m), 15m, 88m);
+
+        var isLatag = (s.Latags != null && s.Latags.Any()) ||
+                      (!string.IsNullOrWhiteSpace(s.Landmark) && s.Landmark.Contains("Latag", StringComparison.OrdinalIgnoreCase));
+
+        return new
+        {
+            id = s.StallId,
+            code = isLatag ? "SL" : $"{s.StallId:00}",
+            type = isLatag ? "latag" : "stall",
+            zone = string.IsNullOrWhiteSpace(s.Landmark) ? $"LAGOON · STALL #{s.StallId:00}" : s.Landmark.ToUpperInvariant(),
+            name = s.StallName,
+            status = isLatag ? "Student Latag" : "Open",
+            desc = string.IsNullOrWhiteSpace(s.Description) ? "Verified PUP Lagoon food stall." : s.Description,
+            price = priceText,
+            hours = $"{openText} – {closeText}",
+            x = xPct,
+            y = yPct
+        };
+    }).ToList();
+
+    var pinsJson = JsonSerializer.Serialize(pinDtos);
 }
 
 <div class="d-flex flex-column gap-4">
@@ -8,7 +53,7 @@
         <div>
             <h1 class="font-display h2 m-0" style="color: var(--lagilap-maroon);">Lagoon Sketch Map</h1>
             <p class="small mb-0" style="color: var(--lagilap-muted);">
-                Click any stall pin to inspect its details, or toggle pin placement mode to test dropping pins on the map.
+                Click any stall pin to inspect its details and open its menu for pickup orders.
             </p>
         </div>
 
@@ -31,16 +76,13 @@
 
     <!-- Map Canvas + Stall Preview Card -->
     <div class="row g-4">
-        <!-- Left: Blank Map Image Container with Interactive Pins -->
+        <!-- Left: Map Image Container with Interactive Pins -->
         <div class="col-lg-8">
             <div class="lagilap-card p-3 h-100">
                 <div id="lagoon-map-canvas"
                      class="position-relative rounded-4 overflow-hidden w-100 d-flex align-items-center justify-content-center"
                      style="height: 480px; background: linear-gradient(156deg, #FEFDF7 0%, #F0EEE3 100%); border: 2px dashed var(--lagilap-border);">
 
-                    <!-- WHEN YOUR MAP DRAWING IS READY:
-                         1. Save it as wwwroot/images/lagoon-map.png
-                         2. Uncomment the <img> tag below and remove the placeholder <div> underneath it -->
                     @* <img src="~/images/lagoon-map.png" alt="PUP Lagoon Map" class="w-100 h-100 object-fit-cover position-absolute top-0 start-0" style="pointer-events: none;" /> *@
 
                     <div id="blank-map-placeholder" class="text-center px-3" style="pointer-events: none; user-select: none;">
@@ -72,10 +114,10 @@
                 <div class="d-flex justify-content-between align-items-start gap-2">
                     <div>
                         <div id="preview-zone" class="text-uppercase fw-semibold" style="color: var(--lagilap-maroon); font-size: 11px; letter-spacing: 0.3px;">
-                            EAST WALKWAY &middot; STALL #04
+                            PUP LAGOON
                         </div>
                         <h2 id="preview-name" class="font-display h4 m-0" style="color: var(--lagilap-ink);">
-                            Ate Nena's Sisig Hub
+                            Select a Stall Pin
                         </h2>
                     </div>
                     <span id="preview-badge" class="badge rounded-pill px-2 py-1 fw-semibold"
@@ -85,31 +127,31 @@
                 </div>
 
                 <p id="preview-desc" class="small mb-0" style="color: var(--lagilap-muted);">
-                    Sizzling pork sisig, tofu sisig budget meals, and iced gulaman combos.
+                    Click a pin on the map to inspect the stall's menu and operating hours.
                 </p>
 
                 <div class="p-3 rounded-4 d-flex flex-column gap-2" style="background: var(--lagilap-cream-soft);">
                     <div class="d-flex justify-content-between align-items-center">
                         <span class="small" style="color: var(--lagilap-muted);">Price Range</span>
                         <span id="preview-price" class="font-mono-code small fw-semibold" style="color: var(--lagilap-maroon);">
-                            &#8369;20.00 &ndash; &#8369;95.00
+                            --
                         </span>
                     </div>
                     <div class="d-flex justify-content-between align-items-center">
                         <span class="small" style="color: var(--lagilap-muted);">Hours</span>
                         <span id="preview-hours" class="small fw-medium" style="color: var(--lagilap-ink);">
-                            8:00 AM &ndash; 6:00 PM
+                            --
                         </span>
                     </div>
                     <div class="d-flex justify-content-between align-items-center">
                         <span class="small" style="color: var(--lagilap-muted);">Pin Coordinates</span>
                         <span id="preview-coords" class="font-mono-code small fw-medium" style="color: var(--lagilap-ink);">
-                            X: 22% &middot; Y: 30%
+                            X: --% &middot; Y: --%
                         </span>
                     </div>
                 </div>
 
-                <a id="preview-link" asp-controller="Stalls" asp-action="Details" asp-route-id="1"
+                <a id="preview-link" asp-controller="Stalls" asp-action="Index"
                    class="btn lagilap-btn-primary rounded-pill py-2 fw-semibold w-100 text-center">
                     Open Stall Menu &amp; Reviews &rarr;
                 </a>
@@ -136,50 +178,10 @@
             const previewCoords = document.getElementById('preview-coords');
             const previewLink = document.getElementById('preview-link');
 
-            // Initial Figma sample pins (backend teammate can replace with @Html.Raw(Json.Serialize(Model)) later)
-            const pins = [
-                {
-                    id: 1,
-                    code: '04',
-                    type: 'stall',
-                    zone: 'EAST WALKWAY · STALL #04',
-                    name: "Ate Nena's Sisig Hub",
-                    status: 'Open',
-                    desc: 'Sizzling pork sisig, tofu sisig budget meals, and iced gulaman combos.',
-                    price: '₱20.00 – ₱95.00',
-                    hours: '8:00 AM – 6:00 PM',
-                    x: 22,
-                    y: 30
-                },
-                {
-                    id: 2,
-                    code: '11',
-                    type: 'stall',
-                    zone: 'SOUTH PATH · STALL #11',
-                    name: "Kuya Ben's Coolers",
-                    status: 'Open',
-                    desc: 'Classic halo-halo, mais con yelo, fruit shakes, and cold bottled drinks.',
-                    price: '₱35.00 – ₱75.00',
-                    hours: '9:00 AM – 5:30 PM',
-                    x: 54,
-                    y: 66
-                },
-                {
-                    id: 3,
-                    code: 'SL',
-                    type: 'latag',
-                    zone: 'NORTH BENCH · STUDENT LATAG',
-                    name: 'BSA Graham Balls Latag',
-                    status: 'Student Latag',
-                    desc: 'Homemade choco-coated graham balls and pastillas sold by BSA students.',
-                    price: '₱25.00 – ₱50.00',
-                    hours: 'Until 4:00 PM',
-                    x: 68,
-                    y: 22
-                }
-            ];
+            // Live stalls and saved pin coordinates from ApplicationDbContext
+            const pins = @Html.Raw(pinsJson);
 
-            let selectedId = 1;
+            let selectedId = pins.length > 0 ? pins[0].id : null;
             let placeMode = false;
             let customCount = 1;
 
@@ -243,7 +245,7 @@
                     toggleBtn.style.background = 'var(--lagilap-maroon)';
                     toggleBtn.style.color = '#ffffff';
                     canvas.style.cursor = 'crosshair';
-                    modeHint.textContent = 'Click anywhere on the blank map to place a new pin.';
+                    modeHint.textContent = 'Click anywhere on the blank map to place a test pin.';
                 } else {
                     toggleBtn.textContent = '+ Drop New Pin: OFF';
                     toggleBtn.style.background = 'var(--lagilap-cream-soft)';
@@ -284,7 +286,11 @@
                 selectPin(newPin);
             });
 
-            renderPins();
+            if (pins.length > 0) {
+                selectPin(pins[0]);
+            } else {
+                renderPins();
+            }
         })();
     </script>
 }

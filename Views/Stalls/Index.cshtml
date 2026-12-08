@@ -1,19 +1,33 @@
-﻿@{
+﻿@using System.Security.Claims
+@model IEnumerable<LaGilap.Models.Stall>
+@{
     Layout = "_Layout";
     ViewData["Title"] = "PUP Lagoon Food Stalls — LAGILAP";
+    var stallList = Model?.ToList() ?? new List<LaGilap.Models.Stall>();
+    var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 }
 
 <div class="py-3 d-flex flex-column gap-4">
     <!-- Page Header + Search & Category Filter Pills -->
     <section class="d-flex flex-column gap-3">
-        <div class="d-flex flex-column gap-1">
-            <h1 class="font-display m-0"
-                style="color: var(--lagilap-maroon, #74121D); font-size: clamp(28px, 3vw, 40px); line-height: 1.2; letter-spacing: -0.5px;">
-                PUP Lagoon Food Stalls
-            </h1>
-            <p class="m-0" style="color: var(--lagilap-muted, #574241); font-size: 16px; line-height: 24px;">
-                Browse verified campus food stalls and order ahead for pickup.
-            </p>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex flex-column gap-1">
+                <h1 class="font-display m-0"
+                    style="color: var(--lagilap-maroon, #74121D); font-size: clamp(28px, 3vw, 40px); line-height: 1.2; letter-spacing: -0.5px;">
+                    PUP Lagoon Food Stalls
+                </h1>
+                <p class="m-0" style="color: var(--lagilap-muted, #574241); font-size: 16px; line-height: 24px;">
+                    Browse verified campus food stalls and order ahead for pickup.
+                </p>
+            </div>
+
+            @if (User.IsInRole("Owner"))
+            {
+                <a asp-controller="Owner" asp-action="Index"
+                   class="btn lagilap-btn-primary rounded-pill px-4 py-2 fw-semibold text-decoration-none">
+                    Go to Seller Dashboard &rarr;
+                </a>
+            }
         </div>
 
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pt-1">
@@ -32,27 +46,17 @@
                        style="border: 1px solid var(--lagilap-border, #DEC0BE); color: var(--lagilap-ink, #1B1C16); font-size: 14px;" />
             </div>
 
-            <!-- Category Filter Pills -->
-            <div class="d-flex flex-wrap align-items-center gap-2" role="group" aria-label="Filter stalls by category">
+            <!-- Status Filter Pills -->
+            <div class="d-flex flex-wrap align-items-center gap-2" role="group" aria-label="Filter stalls">
                 <button type="button" data-filter="all"
                         class="btn rounded-pill px-3 py-2 fw-semibold stall-filter-pill active"
                         style="font-size: 12px; letter-spacing: 0.25px;">
-                    All
+                    All Stalls (@stallList.Count)
                 </button>
-                <button type="button" data-filter="rice"
+                <button type="button" data-filter="with-menu"
                         class="btn rounded-pill px-3 py-2 fw-semibold stall-filter-pill"
                         style="font-size: 12px; letter-spacing: 0.25px;">
-                    Rice Meals
-                </button>
-                <button type="button" data-filter="snacks"
-                        class="btn rounded-pill px-3 py-2 fw-semibold stall-filter-pill"
-                        style="font-size: 12px; letter-spacing: 0.25px;">
-                    Snacks
-                </button>
-                <button type="button" data-filter="drinks"
-                        class="btn rounded-pill px-3 py-2 fw-semibold stall-filter-pill"
-                        style="font-size: 12px; letter-spacing: 0.25px;">
-                    Drinks
+                    With Available Menu
                 </button>
             </div>
         </div>
@@ -63,185 +67,105 @@
              style="border: 1px solid var(--lagilap-border, #DEC0BE);"
              aria-label="Food Stalls List">
         <div id="stalls-list-container">
-            <!-- Stall Row 1 -->
-            <article data-category="rice" class="stall-row p-3 px-md-4 d-flex flex-wrap flex-lg-nowrap align-items-center justify-content-between gap-3">
-                <div class="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
-                    <div class="stall-logo-box rounded-3 flex-shrink-0 d-flex align-items-center justify-content-center fw-semibold"
-                         style="background: #FFEDEC; color: #74121D;">
-                        #04
-                    </div>
-                    <div class="min-w-0 d-flex flex-column gap-1">
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <h2 class="m-0 fw-semibold" style="color: var(--lagilap-ink, #1B1C16); font-size: 18px; line-height: 24px;">
-                                Ate Nena&#39;s Sisig Hub
-                            </h2>
-                            <span class="rounded-pill px-2 py-0 font-mono-code"
-                                  style="background: #F0EEE3; color: var(--lagilap-muted, #574241); font-size: 12px;">
-                                Stall #04
-                            </span>
+            @if (stallList.Any())
+            {
+                foreach (var stall in stallList)
+                {
+                    var availableProducts = stall.Products?.Where(p => p.IsAvailable).ToList() ?? new List<LaGilap.Models.Product>();
+                    var productPreview = availableProducts.Any()
+                        ? string.Join(", ", availableProducts.Select(p => $"{p.ProductName} (₱{p.Price:0.00})"))
+                        : "";
+                    var stallCode = $"#{stall.StallId:00}";
+                    var isMyStall = !string.IsNullOrEmpty(currentUserId) && stall.OwnerId == currentUserId;
+
+                    <article data-has-menu="@(availableProducts.Any() ? "true" : "false")"
+                             class="stall-row p-3 px-md-4 d-flex flex-wrap flex-lg-nowrap align-items-center justify-content-between gap-3"
+                             style="border-bottom: 1px solid var(--lagilap-border, #DEC0BE);">
+                        <div class="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
+                            <div class="stall-logo-box rounded-3 flex-shrink-0 d-flex align-items-center justify-content-center fw-semibold"
+                                 style="width: 48px; height: 48px; background: #FFEDEC; color: #74121D;">
+                                @stallCode
+                            </div>
+                            <div class="min-w-0 d-flex flex-column gap-1">
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <h2 class="m-0 fw-semibold" style="color: var(--lagilap-ink, #1B1C16); font-size: 18px; line-height: 24px;">
+                                        @stall.StallName
+                                    </h2>
+                                    <span class="rounded-pill px-2 py-0 font-mono-code"
+                                          style="background: #F0EEE3; color: var(--lagilap-muted, #574241); font-size: 12px;">
+                                        @(string.IsNullOrWhiteSpace(stall.Landmark) ? $"Stall {stallCode}" : stall.Landmark)
+                                    </span>
+                                    @if (isMyStall)
+                                    {
+                                        <span class="rounded-pill px-2 py-0 fw-semibold"
+                                              style="background: #FFEED8; color: #7C5800; font-size: 11px;">
+                                            Your Stall
+                                        </span>
+                                    }
+                                </div>
+
+                                @if (!string.IsNullOrWhiteSpace(stall.Description))
+                                {
+                                    <p class="m-0" style="color: var(--lagilap-muted, #574241); font-size: 14px; line-height: 20px;">
+                                        @stall.Description
+                                    </p>
+                                }
+
+                                @if (!string.IsNullOrWhiteSpace(productPreview))
+                                {
+                                    <div class="small fw-semibold mt-1" style="color: var(--lagilap-maroon, #74121D);">
+                                        Menu: @productPreview
+                                    </div>
+                                }
+                            </div>
                         </div>
-                        <p class="m-0" style="color: var(--lagilap-muted, #574241); font-size: 14px; line-height: 20px;">
-                            Sizzling pork sisig, crispy tofu sisig budget meals, and garlic rice combos near Lagoon Amphitheater.
-                        </p>
-                    </div>
-                </div>
 
-                <div class="d-flex align-items-center gap-3 flex-shrink-0">
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="rounded-pill px-3 py-1 fw-semibold"
-                              style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE); color: var(--lagilap-muted, #574241); font-size: 11px; letter-spacing: 0.3px;">
-                            Rice Meals
-                        </span>
-                        <span class="rounded-pill px-3 py-1 fw-semibold"
-                              style="background: #D9F5E5; color: #0D3D24; font-size: 11px; letter-spacing: 0.3px;">
-                            Open Now
-                        </span>
-                    </div>
-                    <a asp-controller="Stalls" asp-action="Details" asp-route-id="1"
-                       class="btn lagilap-btn-primary rounded-pill px-3 py-2 fw-semibold text-decoration-none text-nowrap"
-                       style="font-size: 12px; letter-spacing: 0.25px;">
-                        View Store Menu &rarr;
-                    </a>
-                </div>
-            </article>
-
-            <!-- Stall Row 2 -->
-            <article data-category="drinks" class="stall-row p-3 px-md-4 d-flex flex-wrap flex-lg-nowrap align-items-center justify-content-between gap-3">
-                <div class="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
-                    <div class="stall-logo-box rounded-3 flex-shrink-0 d-flex align-items-center justify-content-center fw-semibold"
-                         style="background: #DAF5FF; color: #001F27;">
-                        #11
-                    </div>
-                    <div class="min-w-0 d-flex flex-column gap-1">
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <h2 class="m-0 fw-semibold" style="color: var(--lagilap-ink, #1B1C16); font-size: 18px; line-height: 24px;">
-                                Kuya Ben&#39;s Coolers &amp; Halo-Halo
-                            </h2>
-                            <span class="rounded-pill px-2 py-0 font-mono-code"
-                                  style="background: #F0EEE3; color: var(--lagilap-muted, #574241); font-size: 12px;">
-                                Stall #11
+                        <div class="d-flex align-items-center gap-2 flex-wrap flex-shrink-0">
+                            <span class="rounded-pill px-3 py-1 fw-semibold"
+                                  style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE); color: var(--lagilap-muted, #574241); font-size: 11px; letter-spacing: 0.3px;">
+                                @availableProducts.Count @(availableProducts.Count == 1 ? "Item" : "Items")
                             </span>
-                        </div>
-                        <p class="m-0" style="color: var(--lagilap-muted, #574241); font-size: 14px; line-height: 20px;">
-                            Special ube halo-halo, fresh mango shakes, and iced gulaman refreshments along South Path.
-                        </p>
-                    </div>
-                </div>
-
-                <div class="d-flex align-items-center gap-3 flex-shrink-0">
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="rounded-pill px-3 py-1 fw-semibold"
-                              style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE); color: var(--lagilap-muted, #574241); font-size: 11px; letter-spacing: 0.3px;">
-                            Drinks
-                        </span>
-                        <span class="rounded-pill px-3 py-1 fw-semibold"
-                              style="background: #D9F5E5; color: #0D3D24; font-size: 11px; letter-spacing: 0.3px;">
-                            Open Now
-                        </span>
-                    </div>
-                    <a asp-controller="Stalls" asp-action="Details" asp-route-id="2"
-                       class="btn lagilap-btn-primary rounded-pill px-3 py-2 fw-semibold text-decoration-none text-nowrap"
-                       style="font-size: 12px; letter-spacing: 0.25px;">
-                        View Store Menu &rarr;
-                    </a>
-                </div>
-            </article>
-
-            <!-- Stall Row 3 -->
-            <article data-category="snacks" class="stall-row p-3 px-md-4 d-flex flex-wrap flex-lg-nowrap align-items-center justify-content-between gap-3">
-                <div class="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
-                    <div class="stall-logo-box rounded-3 flex-shrink-0 d-flex align-items-center justify-content-center fw-semibold"
-                         style="background: #FFF3D1; color: #7C5800;">
-                        #07
-                    </div>
-                    <div class="min-w-0 d-flex flex-column gap-1">
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <h2 class="m-0 fw-semibold" style="color: var(--lagilap-ink, #1B1C16); font-size: 18px; line-height: 24px;">
-                                Tita Maris Merienda Corner
-                            </h2>
-                            <span class="rounded-pill px-2 py-0 font-mono-code"
-                                  style="background: #F0EEE3; color: var(--lagilap-muted, #574241); font-size: 12px;">
-                                Stall #07
+                            <span class="rounded-pill px-3 py-1 fw-semibold"
+                                  style="background: #D9F5E5; color: #0D3D24; font-size: 11px; letter-spacing: 0.3px;">
+                                Open Now
                             </span>
+
+                            @if (isMyStall)
+                            {
+                                <a asp-controller="Owner" asp-action="Index"
+                                   class="btn rounded-pill px-3 py-2 fw-semibold text-decoration-none text-nowrap"
+                                   style="background: #FFEED8; color: #7C5800; border: 1px solid #E5C99B; font-size: 12px;">
+                                    Edit Menu &amp; Stall
+                                </a>
+                            }
+
+                            <a asp-controller="Stalls" asp-action="Details" asp-route-id="@stall.StallId"
+                               class="btn lagilap-btn-primary rounded-pill px-3 py-2 fw-semibold text-decoration-none text-nowrap"
+                               style="font-size: 12px; letter-spacing: 0.25px;">
+                                View Store Menu &rarr;
+                            </a>
                         </div>
-                        <p class="m-0" style="color: var(--lagilap-muted, #574241); font-size: 14px; line-height: 20px;">
-                            Turon, lumpiang shanghai, palabok cups, and sweet graham snacks for quick class breaks.
-                        </p>
-                    </div>
+                    </article>
+                }
+            }
+            else
+            {
+                <div class="p-5 text-center" style="color: var(--lagilap-muted, #574241);">
+                    No active food stalls have been registered yet.
                 </div>
-
-                <div class="d-flex align-items-center gap-3 flex-shrink-0">
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="rounded-pill px-3 py-1 fw-semibold"
-                              style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE); color: var(--lagilap-muted, #574241); font-size: 11px; letter-spacing: 0.3px;">
-                            Snacks
-                        </span>
-                        <span class="rounded-pill px-3 py-1 fw-semibold"
-                              style="background: #D9F5E5; color: #0D3D24; font-size: 11px; letter-spacing: 0.3px;">
-                            Open Now
-                        </span>
-                    </div>
-                    <a asp-controller="Stalls" asp-action="Details" asp-route-id="3"
-                       class="btn lagilap-btn-primary rounded-pill px-3 py-2 fw-semibold text-decoration-none text-nowrap"
-                       style="font-size: 12px; letter-spacing: 0.25px;">
-                        View Store Menu &rarr;
-                    </a>
-                </div>
-            </article>
-
-            <!-- Stall Row 4 (Closed) -->
-            <article data-category="drinks" class="stall-row p-3 px-md-4 d-flex flex-wrap flex-lg-nowrap align-items-center justify-content-between gap-3">
-                <div class="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
-                    <div class="stall-logo-box rounded-3 flex-shrink-0 d-flex align-items-center justify-content-center fw-semibold"
-                         style="background: #F6F4E9; color: #574241;">
-                        #15
-                    </div>
-                    <div class="min-w-0 d-flex flex-column gap-1">
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <h2 class="m-0 fw-semibold" style="color: var(--lagilap-ink, #1B1C16); font-size: 18px; line-height: 24px;">
-                                Iskolar Brew Bar
-                            </h2>
-                            <span class="rounded-pill px-2 py-0 font-mono-code"
-                                  style="background: #F0EEE3; color: var(--lagilap-muted, #574241); font-size: 12px;">
-                                Stall #15
-                            </span>
-                        </div>
-                        <p class="m-0" style="color: var(--lagilap-muted, #574241); font-size: 14px; line-height: 20px;">
-                            Iced Spanish latte, caramel macchiato, and matcha oat drinks near West Walkway.
-                        </p>
-                    </div>
-                </div>
-
-                <div class="d-flex align-items-center gap-3 flex-shrink-0">
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="rounded-pill px-3 py-1 fw-semibold"
-                              style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE); color: var(--lagilap-muted, #574241); font-size: 11px; letter-spacing: 0.3px;">
-                            Drinks
-                        </span>
-                        <span class="rounded-pill px-3 py-1 fw-semibold"
-                              style="background: #FFDAD6; color: #410002; font-size: 11px; letter-spacing: 0.3px;">
-                            Closed
-                        </span>
-                    </div>
-                    <a asp-controller="Stalls" asp-action="Details" asp-route-id="4"
-                       class="btn lagilap-btn-primary rounded-pill px-3 py-2 fw-semibold text-decoration-none text-nowrap"
-                       style="font-size: 12px; letter-spacing: 0.25px;">
-                        View Store Menu &rarr;
-                    </a>
-                </div>
-            </article>
+            }
         </div>
 
         <div id="stalls-empty-state" class="d-none p-5 text-center" style="color: var(--lagilap-muted, #574241);">
-            No Lagoon food stalls match your search or selected category.
+            No Lagoon food stalls match your search or filter.
         </div>
     </section>
 </div>
 
 @section Scripts {
     <script>
-        (function() {
-            let activeCategory = 'all';
+        (function () {
+            let activeFilter = 'all';
             const searchInput = document.getElementById('stall-search-input');
             const filterPills = document.querySelectorAll('.stall-filter-pill');
             const rows = document.querySelectorAll('.stall-row');
@@ -252,9 +176,9 @@
                 let visibleCount = 0;
 
                 rows.forEach(row => {
-                    const matchesCategory = activeCategory === 'all' || row.dataset.category === activeCategory;
+                    const matchesFilter = activeFilter === 'all' || row.dataset.hasMenu === 'true';
                     const matchesText = !query || row.textContent.toLowerCase().includes(query);
-                    const isVisible = matchesCategory && matchesText;
+                    const isVisible = matchesFilter && matchesText;
                     row.classList.toggle('d-none', !isVisible);
                     if (isVisible) visibleCount++;
                 });
@@ -264,7 +188,7 @@
 
             filterPills.forEach(pill => {
                 pill.addEventListener('click', () => {
-                    activeCategory = pill.dataset.filter || 'all';
+                    activeFilter = pill.dataset.filter || 'all';
                     filterPills.forEach(p => p.classList.remove('active'));
                     pill.classList.add('active');
                     applyFilters();
