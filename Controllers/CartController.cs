@@ -1,6 +1,8 @@
-﻿using System.Security.Claims;
+﻿using System.Globalization;
+using System.Security.Claims;
 using LaGilap.Data;
 using LaGilap.Models;
+using LaGilap.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -147,6 +149,7 @@ namespace LaGilap.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        // FR-019 / AC-017: only an offered pickup slot is accepted, checked on the server
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> Checkout(int orderId, string? pickupTime)
         {
@@ -154,6 +157,7 @@ namespace LaGilap.Controllers
 
             var order = await _context.Orders
                 .Include(o => o.Items)
+                .Include(o => o.Stall)
                 .FirstOrDefaultAsync(o => o.OrderId == orderId && o.StudentId == studentId && o.Status == OrderStatus.Pending);
 
             if (order == null || !order.Items.Any())
@@ -161,15 +165,16 @@ namespace LaGilap.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            if (TimeSpan.TryParse(pickupTime, out var parsedTime))
+            if (order.Stall == null
+                || !DateTime.TryParseExact(pickupTime, "yyyy-MM-dd'T'HH:mm",
+                       CultureInfo.InvariantCulture, DateTimeStyles.None, out var chosen)
+                || !PickupSlots.IsValid(order.Stall, chosen, PickupSlots.ManilaNow()))
             {
-                order.PickupTime = DateTime.Today.Add(parsedTime);
-            }
-            else
-            {
-                order.PickupTime = DateTime.Now.AddMinutes(15);
+                TempData["CartError"] = "Please choose an available pickup time for this stall.";
+                return RedirectToAction(nameof(Index));
             }
 
+            order.PickupTime = chosen;
             order.TotalAmount = order.Items.Sum(i => i.Quantity * i.UnitPrice);
             order.Status = OrderStatus.Confirmed;
             order.CreatedAt = DateTime.UtcNow;
