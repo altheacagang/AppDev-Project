@@ -18,6 +18,31 @@ namespace LaGilap.Controllers
             _context = context;
         }
 
+        // Display uploaded stall picture
+        [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> Picture(int id)
+        {
+            var image = await _context.StallImages
+                .AsNoTracking()
+                .FirstOrDefaultAsync(i =>
+                    i.StallId == id &&
+                    i.Stall != null &&
+                    i.Stall.IsActive);
+
+            if (image == null)
+                return NotFound();
+
+            if (image.ContentType != "image/jpeg" &&
+                image.ContentType != "image/png" &&
+                image.ContentType != "image/webp")
+                return NotFound();
+
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+
+            return File(image.Data, image.ContentType);
+        }
+
         // Food stall directory
         public async Task<IActionResult> Index(string? search)
         {
@@ -37,6 +62,12 @@ namespace LaGilap.Controllers
 
             var stalls = await query
                 .OrderBy(s => s.StallId)
+                .ToListAsync();
+
+            // Identify stalls with uploaded pictures
+            ViewBag.StallImageIds = await _context.StallImages
+                .AsNoTracking()
+                .Select(i => i.StallId)
                 .ToListAsync();
 
             return View(stalls);
@@ -73,6 +104,11 @@ namespace LaGilap.Controllers
 
             if (stall == null)
                 return RedirectToAction(nameof(Index));
+
+            // Check if the stall has an uploaded picture
+            ViewBag.HasStallImage = await _context.StallImages
+                .AsNoTracking()
+                .AnyAsync(i => i.StallId == stall.StallId);
 
             bool canOrder = false;
 
