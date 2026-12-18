@@ -18,6 +18,53 @@ namespace LaGilap.Controllers
             _context = context;
         }
 
+        public override async Task OnActionExecutionAsync(
+            Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context,
+            Microsoft.AspNetCore.Mvc.Filters.ActionExecutionDelegate next)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (User.IsInRole("Owner") && await _context.Stalls.AnyAsync(
+                s => s.OwnerId == userId && s.IsStudentLatag))
+            {
+                var verification = await _context.StudentVerifications.AsNoTracking()
+                    .Where(v => v.UserId == userId)
+                    .OrderByDescending(v => v.SubmittedAt)
+                    .ThenByDescending(v => v.VerificationId)
+                    .FirstOrDefaultAsync();
+                if (verification?.Status != VerificationStatus.Approved)
+                {
+                    context.Result = RedirectToAction("Verification", "Account");
+                    return;
+                }
+            }
+            await base.OnActionExecutionAsync(context, next);
+        }
+
+        // Keep product-backed marketplace posts in sync.
+        private async Task SyncLatagProductAsync(Product product, Stall stall)
+        {
+            if (!stall.IsStudentLatag) return;
+            var posts = await _context.Latags.Where(l =>
+                l.ProductId == product.ProductId && l.StallId == stall.StallId).ToListAsync();
+            if (!product.IsAvailable)
+            {
+                _context.Latags.RemoveRange(posts);
+                return;
+            }
+            var post = posts.FirstOrDefault();
+            if (post == null)
+            {
+                post = new Latag { StallId = stall.StallId,
+                    PostedById = stall.OwnerId, Product = product,
+                    CreatedAt = DateTime.UtcNow };
+                _context.Latags.Add(post);
+            }
+            post.Title = product.ProductName;
+            post.Description = product.Description;
+            post.Price = product.Price;
+            post.ExpiresAt = null;
+        }
+
         private async Task<Stall> GetOrCreateCurrentOwnerStallAsync()
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)
@@ -54,6 +101,73 @@ namespace LaGilap.Controllers
             await _context.SaveChangesAsync();
 
             return stall;
+        }
+
+        // Individual product pictures (separate from stall pictures).
+        [HttpPost, ValidateAntiForgeryToken]
+        [Authorize(Roles = "Owner")]
+        [RequestSizeLimit(6 * 1024 * 1024)]
+        public async Task<IActionResult> UploadProductImage(int productId, IFormFile? productPicture)
+        {
+            var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(ownerId)) return Challenge();
+
+            var product = await _context.Products.FirstOrDefaultAsync(p =>
+                p.ProductId == productId && p.Stall != null && p.Stall.OwnerId == ownerId);
+            if (product == null) return NotFound();
+
+            if (productPicture == null || productPicture.Length == 0 ||
+                productPicture.Length > 5 * 1024 * 1024)
+            {
+                TempData["Error"] = "Please select a picture up to 5 MB.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            using var stream = new MemoryStream();
+            await productPicture.CopyToAsync(stream);
+            var data = stream.ToArray();
+            var contentType = GetStallImageContentType(data,
+                Path.GetExtension(productPicture.FileName).ToLowerInvariant());
+            if (contentType == null)
+            {
+                TempData["Error"] = "Please upload a valid JPG, JPEG, PNG, or WEBP picture.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var image = await _context.ProductImages.FindAsync(productId);
+            if (image == null)
+            {
+                _context.ProductImages.Add(new ProductImage
+                {
+                    ProductId = productId,
+                    Data = data,
+                    ContentType = contentType
+                });
+            }
+            else
+            {
+                image.Data = data;
+                image.ContentType = contentType;
+            }
+            await _context.SaveChangesAsync();
+            TempData["StatusMessage"] = "Product picture saved successfully!";
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        [Authorize(Roles = "Owner")]
+        public async Task<IActionResult> RemoveProductImage(int productId)
+        {
+            var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(ownerId)) return Challenge();
+            var image = await _context.ProductImages.FirstOrDefaultAsync(i =>
+                i.ProductId == productId && i.Product != null &&
+                i.Product.Stall != null && i.Product.Stall.OwnerId == ownerId);
+            if (image == null) return NotFound();
+            _context.ProductImages.Remove(image);
+            await _context.SaveChangesAsync();
+            TempData["StatusMessage"] = "Product picture removed successfully!";
+            return RedirectToAction(nameof(Index));
         }
 
         // STALL PICTURE UPLOAD
@@ -171,8 +285,18 @@ namespace LaGilap.Controllers
                 .OrderBy(p => p.ProductId)
                 .ToListAsync();
 
+            if (stall.IsStudentLatag)
+            {
+                foreach (var product in products)
+                    await SyncLatagProductAsync(product, stall);
+                await _context.SaveChangesAsync();
+            }
+
             ViewBag.Stall = stall;
             ViewBag.Products = products;
+            ViewBag.ProductImageIds = await _context.ProductImages.AsNoTracking()
+                .Where(i => i.Product != null && i.Product.StallId == stall.StallId)
+                .Select(i => i.ProductId).ToListAsync();
 
             // Only orders from stalls owned by the current user.
 
@@ -372,7 +496,17 @@ namespace LaGilap.Controllers
             };
 
             _context.Products.Add(product);
-
+            if (stall.IsStudentLatag)
+            {
+                if (product.IsAvailable)
+                    _context.Latags.Add(new Latag
+                    {
+                        StallId = stall.StallId, PostedById = stall.OwnerId,
+                        Product = product, Title = product.ProductName,
+                        Description = product.Description, Price = product.Price,
+                        CreatedAt = DateTime.UtcNow, ExpiresAt = null
+                    });
+            }
             await _context.SaveChangesAsync();
 
             TempData["StatusMessage"] =
@@ -432,7 +566,8 @@ namespace LaGilap.Controllers
             }
 
             product.IsAvailable = IsAvailable;
-
+            var stall = await _context.Stalls.FirstAsync(s => s.StallId == product.StallId);
+            await SyncLatagProductAsync(product, stall);
             await _context.SaveChangesAsync();
 
             TempData["StatusMessage"] =
@@ -455,6 +590,10 @@ namespace LaGilap.Controllers
                 return NotFound();
             }
 
+            var linkedPosts = await _context.Latags
+                .Where(l => l.ProductId == product.ProductId && l.StallId == product.StallId)
+                .ToListAsync();
+            _context.Latags.RemoveRange(linkedPosts);
             _context.Products.Remove(product);
 
             await _context.SaveChangesAsync();

@@ -12,6 +12,8 @@
         .ToList()
         ?? new List<LaGilap.Models.Product>();
 
+    var productImageIds = ViewBag.ProductImageIds as List<int> ?? new List<int>();
+
     bool canOrder = ViewBag.CanOrder == true;
 
     string verificationStatus =
@@ -57,12 +59,12 @@
     <!-- Back Button -->
 
     <div>
-        <a asp-controller="Stalls"
+        <a asp-controller="@(Model.IsStudentLatag ? "Latag" : "Stalls")"
            asp-action="Index"
            class="small fw-semibold text-decoration-none"
            style="color:var(--lagilap-maroon, #74121D);">
 
-            &larr; Back to Food Stalls
+            &larr; @(Model.IsStudentLatag ? "Back to Student Latag" : "Back to Food Stalls")
 
         </a>
     </div>
@@ -112,7 +114,7 @@
         {
             <div class="rounded-3 mb-4 d-flex align-items-center justify-content-center"
                  style="min-height: 120px; background: #F6F4E9; color: #574241;">
-                No stall picture uploaded
+                No seller picture uploaded
             </div>
         }
 
@@ -140,7 +142,7 @@
                                  color:#0D3D24;
                                  font-size:12px;">
 
-                        Active Stall
+                        @(Model.IsStudentLatag ? "Active Latag" : "Active Stall")
 
                     </span>
 
@@ -248,7 +250,7 @@
 
                 <p class="mb-3">
 
-                    You may browse food stalls and menus.
+                    You may browse sellers and their products.
                     Please log in with a verified student
                     account to place an order.
 
@@ -280,7 +282,7 @@
 
                 <p class="mb-3">
 
-                    You may browse food stalls and menus,
+                    You may browse sellers and their products,
                     but your account must be approved
                     before you can add items to your cart
                     or place an order.
@@ -321,7 +323,7 @@
         <h2 class="h5 fw-bold mb-3"
             style="color:#1B1C16;">
 
-            Available Menu (@products.Count)
+            @(Model.IsStudentLatag ? "Latag Products" : "Available Menu") (@products.Count)
 
         </h2>
 
@@ -337,6 +339,13 @@
                              style="border:1px solid #DEC0BE;">
 
                             <div>
+                                @if (productImageIds.Contains(item.ProductId))
+                                {
+                                    <img src="@Url.Action("ProductPicture", "Stalls", new { id = item.ProductId })"
+                                         alt="@item.ProductName" loading="lazy"
+                                         class="w-100 rounded-3 mb-3"
+                                         style="height:180px;object-fit:cover;" />
+                                }
 
                                 <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
 
@@ -484,7 +493,7 @@
                                         <p class="small mb-3 text-muted">
 
                                             @(string.IsNullOrWhiteSpace(item.Description)
-                                                ? $"Freshly prepared for pickup at {Model.StallName}."
+                                                ? $"Available for pickup at {Model.StallName}."
                                                 : item.Description)
 
                                         </p>
@@ -569,7 +578,7 @@
             <div class="bg-white rounded-4 p-4 text-center"
                  style="border:1px solid #DEC0BE;">
 
-                This stall hasn't posted any menu items yet.
+                This seller hasn't posted any products yet.
 
             </div>
         }

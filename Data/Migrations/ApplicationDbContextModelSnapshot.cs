@@ -310,6 +310,25 @@ namespace LaGilap.Data.Migrations
                     b.ToTable("Products");
                 });
 
+            modelBuilder.Entity("LaGilap.Models.ProductImage", b =>
+                {
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.HasKey("ProductId");
+
+                    b.ToTable("ProductImages");
+                });
+
             modelBuilder.Entity("LaGilap.Models.Review", b =>
                 {
                     b.Property<int>("ReviewId")
@@ -737,6 +756,17 @@ namespace LaGilap.Data.Migrations
                     b.Navigation("Stall");
                 });
 
+            modelBuilder.Entity("LaGilap.Models.ProductImage", b =>
+                {
+                    b.HasOne("LaGilap.Models.Product", "Product")
+                        .WithOne("Image")
+                        .HasForeignKey("LaGilap.Models.ProductImage", "ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Product");
+                });
+
             modelBuilder.Entity("LaGilap.Models.Review", b =>
                 {
                     b.HasOne("LaGilap.Models.Order", "Order")
@@ -876,6 +906,11 @@ namespace LaGilap.Data.Migrations
                     b.Navigation("Items");
 
                     b.Navigation("Review");
+                });
+
+            modelBuilder.Entity("LaGilap.Models.Product", b =>
+                {
+                    b.Navigation("Image");
                 });
 
             modelBuilder.Entity("LaGilap.Models.Stall", b =>

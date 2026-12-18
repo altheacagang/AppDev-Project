@@ -45,6 +45,19 @@ namespace LaGilap.Controllers
                 VerificationStatus.Approved;
         }
 
+        private async Task<bool> IsOrderableStallAsync(Stall? stall)
+        {
+            if (stall == null || !stall.IsActive) return false;
+            if (!stall.IsStudentLatag) return stall.StallNumber.HasValue;
+
+            var latest = await _context.StudentVerifications.AsNoTracking()
+                .Where(v => v.UserId == stall.OwnerId)
+                .OrderByDescending(v => v.SubmittedAt)
+                .ThenByDescending(v => v.VerificationId)
+                .FirstOrDefaultAsync();
+            return latest?.Status == VerificationStatus.Approved;
+        }
+
         // View pickup cart
         [HttpGet]
         public async Task<IActionResult> Index()
@@ -113,9 +126,10 @@ namespace LaGilap.Controllers
 
             if (product == null ||
                 !product.IsAvailable ||
-                product.Stall?.IsActive != true)
+                !await IsOrderableStallAsync(product.Stall))
             {
-                return RedirectToAction("Index", "Stalls");
+                TempData["CartError"] = "This product is no longer available for ordering.";
+                return RedirectToAction(nameof(Index));
             }
 
             quantity = Math.Clamp(quantity, 1, MaxQuantity);
@@ -295,6 +309,7 @@ namespace LaGilap.Controllers
 
             var order = await _context.Orders
                 .Include(o => o.Items)
+                    .ThenInclude(i => i.Product)
                 .Include(o => o.Stall)
                 .FirstOrDefaultAsync(o =>
                     o.OrderId == orderId &&
@@ -303,6 +318,14 @@ namespace LaGilap.Controllers
 
             if (order == null || !order.Items.Any())
             {
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (!await IsOrderableStallAsync(order.Stall) ||
+                order.Items.Any(i => i.Product == null ||
+                    !i.Product.IsAvailable || i.Product.StallId != order.StallId))
+            {
+                TempData["CartError"] = "Some items are no longer available. Please update your cart.";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -329,6 +352,9 @@ namespace LaGilap.Controllers
 
                 return RedirectToAction(nameof(Index));
             }
+
+            foreach (var item in order.Items)
+                item.UnitPrice = item.Product!.Price;
 
             order.PickupTime = chosen;
 

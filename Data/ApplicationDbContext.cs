@@ -1,5 +1,4 @@
-﻿
-using LaGilap.Models;
+﻿using LaGilap.Models;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,6 +14,7 @@ namespace LaGilap.Data
         public DbSet<StallImage> StallImages => Set<StallImage>();
         public DbSet<Category> Categories => Set<Category>();
         public DbSet<Product> Products => Set<Product>();
+        public DbSet<ProductImage> ProductImages => Set<ProductImage>();
         public DbSet<Latag> Latags => Set<Latag>();
         public DbSet<Order> Orders => Set<Order>();
         public DbSet<OrderItem> OrderItems => Set<OrderItem>();
@@ -78,6 +78,25 @@ namespace LaGilap.Data
                 e.Property(i => i.ContentType)
                     .IsRequired()
                     .HasMaxLength(50);
+            });
+
+            // Product Picture Configuration
+            b.Entity<ProductImage>(e =>
+            {
+                e.HasKey(i => i.ProductId);
+
+                e.HasOne(i => i.Product)
+                    .WithOne(p => p.Image)
+                    .HasForeignKey<ProductImage>(i => i.ProductId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                e.Property(i => i.Data)
+                    .IsRequired()
+                    .HasColumnType("varbinary(max)");
+
+                e.Property(i => i.ContentType)
+                    .IsRequired()
+                    .HasMaxLength(100);
             });
 
             b.Entity<Category>()
