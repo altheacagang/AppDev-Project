@@ -275,6 +275,14 @@
                                             <button type="submit" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Suspend</button>
                                         </form>
                                     }
+
+                                    <form asp-controller="Admin" asp-action="DeleteUser" method="post" class="d-inline m-0">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="userId" value="@u.Id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3"
+                                                data-confirm="Permanently delete @u.Email? This also deletes @u.OrderCount order(s), and its reviews, stall, menu, Latag posts, and ID. Orders from other students at this stall will be deleted too. This cannot be undone."
+                                                onclick="return confirm(this.dataset.confirm);">Delete</button>
+                                    </form>
                                 }
                             </td>
                         </tr>
