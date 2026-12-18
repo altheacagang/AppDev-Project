@@ -5,6 +5,7 @@
     ViewData["Title"] = "PUP Lagoon Food Stalls — LAGILAP";
     var stallList = Model?.ToList() ?? new List<LaGilap.Models.Stall>();
     var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var stallImageIds = new HashSet<int>(ViewBag.StallImageIds as IEnumerable<int> ?? Enumerable.Empty<int>());
 }
 
 <div class="py-3 d-flex flex-column gap-4">
@@ -82,10 +83,20 @@
                              class="stall-row p-3 px-md-4 d-flex flex-wrap flex-lg-nowrap align-items-center justify-content-between gap-3"
                              style="border-bottom: 1px solid var(--lagilap-border, #DEC0BE);">
                         <div class="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
-                            <div class="stall-logo-box rounded-3 flex-shrink-0 d-flex align-items-center justify-content-center fw-semibold"
-                                 style="width: 48px; height: 48px; background: #FFEDEC; color: #74121D;">
-                                @stallCode
-                            </div>
+                            @if (stallImageIds.Contains(stall.StallId))
+                            {
+                                <img src="@Url.Action("Picture", "Stalls", new { id = stall.StallId })"
+                                     alt="Photo of @stall.StallName" loading="lazy"
+                                     class="rounded-3 flex-shrink-0"
+                                     style="width: 80px; height: 80px; object-fit: cover;" />
+                            }
+                            else
+                            {
+                                <div class="stall-logo-box rounded-3 flex-shrink-0 d-flex align-items-center justify-content-center fw-semibold"
+                                     style="width: 48px; height: 48px; background: #FFEDEC; color: #74121D;">
+                                    @stallCode
+                                </div>
+                            }
                             <div class="min-w-0 d-flex flex-column gap-1">
                                 <div class="d-flex align-items-center gap-2 flex-wrap">
                                     <h2 class="m-0 fw-semibold" style="color: var(--lagilap-ink, #1B1C16); font-size: 18px; line-height: 24px;">
