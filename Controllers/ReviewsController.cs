@@ -62,13 +62,17 @@ namespace LaGilap.Controllers
             if (order.Review != null)
                 return BadRequest("You already reviewed this order.");
 
+            var student = await _userManager.GetUserAsync(User);
+
             ViewBag.StallName = order.Stall?.StallName;
+            ViewBag.StudentName = student?.FullName ?? "Student";
 
             var review = new Review
             {
                 OrderId = order.OrderId,
                 StallId = order.StallId,
-                StudentId = userId
+                StudentId = userId,
+                IsAnonymous = false
             };
 
             return View(review);
@@ -78,7 +82,10 @@ namespace LaGilap.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(
-            int orderId, int rating, string? comment)
+            int orderId,
+            int rating,
+            string? comment,
+            bool isAnonymous)
         {
             var userId = _userManager.GetUserId(User);
 
@@ -111,10 +118,14 @@ namespace LaGilap.Controllers
                 OrderId = order.OrderId,
                 Rating = rating,
                 Comment = comment?.Trim(),
+                IsAnonymous = isAnonymous,
                 CreatedAt = DateTime.UtcNow
             };
 
+            var student = await _userManager.GetUserAsync(User);
+
             ViewBag.StallName = order.Stall?.StallName;
+            ViewBag.StudentName = student?.FullName ?? "Student";
 
             if (rating < 1 || rating > 5)
             {

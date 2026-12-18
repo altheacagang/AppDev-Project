@@ -1,0 +1,520 @@
+
+@model List<LaGilap.Models.Review>
+
+@{
+    Layout = "_Layout";
+
+    ViewData["Title"] = "Reviews and Ratings - LAGILAP";
+
+    int totalReviews = Model.Count;
+
+    int anonymousCount = Model.Count(r => r.IsAnonymous);
+
+    int publicCount = Model.Count(r => !r.IsAnonymous);
+
+    double averageRating = Model.Any()
+        ? Model.Average(r => r.Rating)
+        : 0.0;
+
+    string MaskName(string name)
+    {
+        return string.Join(" ",
+            name.Trim()
+                .ToUpperInvariant()
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(word => word.Length <= 2
+                    ? new string('*', word.Length)
+                    : word[0] +
+                      new string('*', word.Length - 2) +
+                      word[^1]));
+    }
+}
+
+<div class="container py-4">
+
+    <!-- Back Button -->
+
+    <a asp-controller="Admin"
+       asp-action="Index"
+       class="small fw-semibold text-decoration-none"
+       style="color:#74121D;">
+
+        &larr; Back to Admin Dashboard
+
+    </a>
+
+    <!-- Page Header -->
+
+    <div class="mt-4 mb-4">
+
+        <span class="badge rounded-pill px-3 py-2 mb-2"
+              style="background:#FFEDEC; color:#74121D;">
+
+            ADMIN DASHBOARD
+
+        </span>
+
+        <h1 class="font-display"
+            style="color:#74121D;">
+
+            Reviews and Ratings
+
+        </h1>
+
+        <p class="text-muted">
+
+            Monitor student reviews and ratings
+            across all food stalls.
+
+        </p>
+
+    </div>
+
+    <!-- Privacy Notice -->
+
+    <div class="alert rounded-3 mb-4"
+         style="background:#FFF4DC;
+                border:1px solid #E5C77D;">
+
+        <strong>Confidential Information</strong>
+
+        <p class="small mb-0 mt-1">
+
+            Actual reviewer identities are confidential
+            and must only be used by authorized
+            administrators for moderation purposes.
+
+        </p>
+
+    </div>
+
+    <!-- Statistics Cards -->
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-6 col-md-3">
+
+            <div class="bg-white rounded-4 p-4 shadow-sm h-100"
+                 style="border:1px solid #DEC0BE;">
+
+                <div class="small text-muted">
+
+                    Total Reviews
+
+                </div>
+
+                <div class="fw-bold fs-2"
+                     style="color:#74121D;">
+
+                    @totalReviews
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-6 col-md-3">
+
+            <div class="bg-white rounded-4 p-4 shadow-sm h-100"
+                 style="border:1px solid #DEC0BE;">
+
+                <div class="small text-muted">
+
+                    Public Name
+
+                </div>
+
+                <div class="fw-bold fs-2"
+                     style="color:#74121D;">
+
+                    @publicCount
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-6 col-md-3">
+
+            <div class="bg-white rounded-4 p-4 shadow-sm h-100"
+                 style="border:1px solid #DEC0BE;">
+
+                <div class="small text-muted">
+
+                    Anonymous
+
+                </div>
+
+                <div class="fw-bold fs-2"
+                     style="color:#74121D;">
+
+                    @anonymousCount
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-6 col-md-3">
+
+            <div class="bg-white rounded-4 p-4 shadow-sm h-100"
+                 style="border:1px solid #DEC0BE;">
+
+                <div class="small text-muted">
+
+                    Average Rating
+
+                </div>
+
+                <div class="fw-bold fs-2"
+                     style="color:#B8860B;">
+
+                    @averageRating.ToString("0.0") ★
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Reviews Table -->
+
+    <section class="bg-white rounded-4 p-4 shadow-sm"
+             style="border:1px solid #DEC0BE;">
+
+        <h4 class="fw-bold mb-3"
+            style="color:#74121D;">
+
+            All Student Reviews
+
+        </h4>
+
+        @if (Model.Any())
+        {
+            <!-- Search and Filter -->
+
+            <div class="row g-2 mb-4">
+
+                <div class="col-md-8">
+
+                    <input type="text"
+                           id="reviewSearch"
+                           class="form-control rounded-3"
+                           placeholder="Search reviewer, stall, or comment..." />
+
+                </div>
+
+                <div class="col-md-4">
+
+                    <select id="identityFilter"
+                            class="form-select rounded-3">
+
+                        <option value="all">
+                            All Reviews
+                        </option>
+
+                        <option value="public">
+                            Public Name
+                        </option>
+
+                        <option value="anonymous">
+                            Anonymous
+                        </option>
+
+                    </select>
+
+                </div>
+
+            </div>
+
+            <div class="table-responsive">
+
+                <table class="table align-middle">
+
+                    <thead style="background:#F6F4E9;">
+
+                        <tr>
+
+                            <th>Review ID</th>
+
+                            <th>Actual Reviewer</th>
+
+                            <th>Public Display Name</th>
+
+                            <th>Identity Type</th>
+
+                            <th>Food Stall</th>
+
+                            <th>Rating</th>
+
+                            <th>Comment</th>
+
+                            <th>Date</th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody id="reviewTable">
+
+                        @foreach (var review in Model)
+                        {
+                            var actualName =
+                                review.Student?.FullName;
+
+                            if (string.IsNullOrWhiteSpace(actualName))
+                            {
+                                actualName = "Student";
+                            }
+
+                            var displayName =
+                                review.IsAnonymous
+                                ? MaskName(actualName)
+                                : actualName.Trim().ToUpperInvariant();
+
+                            int rating = Math.Clamp(
+                                review.Rating, 0, 5);
+
+                            <tr class="review-row"
+                                data-identity="@(review.IsAnonymous ? "anonymous" : "public")">
+
+                                <!-- Review ID -->
+
+                                <td class="fw-semibold">
+
+                                    #@review.ReviewId
+
+                                </td>
+
+                                <!-- Actual Reviewer -->
+
+                                <td>
+
+                                    <div class="fw-semibold"
+                                         style="color:#74121D;">
+
+                                        @actualName
+
+                                    </div>
+
+                                    <small class="text-muted">
+
+                                        Admin Only
+
+                                    </small>
+
+                                </td>
+
+                                <!-- Public Display Name -->
+
+                                <td class="fw-semibold">
+
+                                    @displayName
+
+                                </td>
+
+                                <!-- Identity Type -->
+
+                                <td>
+
+                                    @if (review.IsAnonymous)
+                                    {
+                                        <span class="badge rounded-pill"
+                                              style="background:#FFEDEC;
+                                                     color:#74121D;">
+
+                                            Anonymous
+
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge rounded-pill"
+                                              style="background:#D9F5E5;
+                                                     color:#0D3D24;">
+
+                                            Public Name
+
+                                        </span>
+                                    }
+
+                                </td>
+
+                                <!-- Food Stall -->
+
+                                <td>
+
+                                    @(review.Stall?.StallName
+                                        ?? "Unknown Stall")
+
+                                </td>
+
+                                <!-- Rating -->
+
+                                <td>
+
+                                    <div style="color:#B8860B;
+                                                white-space:nowrap;">
+
+                                        @(new string('★', rating))@(new string('☆', 5 - rating))
+
+                                    </div>
+
+                                    <small class="text-muted">
+
+                                        @rating / 5
+
+                                    </small>
+
+                                </td>
+
+                                <!-- Comment -->
+
+                                <td style="min-width:180px;
+                                           max-width:300px;
+                                           white-space:pre-wrap;
+                                           overflow-wrap:anywhere;">@(string.IsNullOrWhiteSpace(review.Comment)
+                                        ? "No written comment."
+                                        : review.Comment)</td>
+
+                                <!-- Date -->
+
+                                <td style="white-space:nowrap;">
+
+                                    @review.CreatedAt.AddHours(8).ToString("MMM dd, yyyy")
+
+                                    <div class="small text-muted">
+
+                                        @review.CreatedAt.AddHours(8).ToString("hh:mm tt")
+
+                                    </div>
+
+                                </td>
+
+                            </tr>
+                        }
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            <div id="noSearchResults"
+                 class="text-center text-muted py-4"
+                 style="display:none;">
+
+                No matching reviews found.
+
+            </div>
+        }
+        else
+        {
+            <!-- Empty State -->
+
+            <div class="text-center rounded-4 p-5"
+                 style="background:#F6F4E9;
+                        border:1px solid #DEC0BE;">
+
+                <div style="font-size:36px;
+                            color:#B8860B;">
+
+                    ☆☆☆☆☆
+
+                </div>
+
+                <h5 class="fw-bold mt-3"
+                    style="color:#74121D;">
+
+                    No Reviews Yet
+
+                </h5>
+
+                <p class="text-muted mb-0">
+
+                    Student reviews will appear here
+                    once they are submitted.
+
+                </p>
+
+            </div>
+        }
+
+    </section>
+
+</div>
+
+<script>
+    (() => {
+
+        const searchInput =
+            document.getElementById('reviewSearch');
+
+        const identityFilter =
+            document.getElementById('identityFilter');
+
+        const noResults =
+            document.getElementById('noSearchResults');
+
+        const rows =
+            document.querySelectorAll('.review-row');
+
+        if (!searchInput || !identityFilter) {
+            return;
+        }
+
+        function filterReviews() {
+
+            const search =
+                searchInput.value.toLowerCase().trim();
+
+            const identity =
+                identityFilter.value;
+
+            let visibleCount = 0;
+
+            rows.forEach(row => {
+
+                const matchesSearch =
+                    row.textContent
+                        .toLowerCase()
+                        .includes(search);
+
+                const matchesIdentity =
+                    identity === 'all' ||
+                    row.dataset.identity === identity;
+
+                const visible =
+                    matchesSearch && matchesIdentity;
+
+                row.style.display =
+                    visible ? '' : 'none';
+
+                if (visible) {
+                    visibleCount++;
+                }
+
+            });
+
+            noResults.style.display =
+                visibleCount === 0 ? 'block' : 'none';
+
+        }
+
+        searchInput.addEventListener(
+            'input',
+            filterReviews
+        );
+
+        identityFilter.addEventListener(
+            'change',
+            filterReviews
+        );
+
+    })();
+</script>

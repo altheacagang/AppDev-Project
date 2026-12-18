@@ -2,104 +2,493 @@
 @model LaGilap.Models.Review
 
 @{
-    ViewData["Title"] = "Write a Review";
+    ViewData["Title"] = "Write a Review - LAGILAP";
+
+    var studentName = (ViewBag.StudentName as string ?? "Student")
+        .Trim()
+        .ToUpperInvariant();
+
+    string MaskName(string name)
+    {
+        return string.Join(" ",
+            name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(word => word.Length <= 2
+                    ? new string('*', word.Length)
+                    : word[0] + new string('*', word.Length - 2) + word[^1]));
+    }
+
+    var maskedName = MaskName(studentName);
 }
 
-<div class="container mt-5">
+<style>
+    .star-rating {
+        display: flex;
+        flex-direction: row-reverse;
+        justify-content: center;
+        gap: 10px;
+    }
+
+    .star-rating input {
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
+    }
+
+    .star-rating label {
+        font-size: 42px;
+        color: #D1D1D1;
+        cursor: pointer;
+        transition: color 0.2s;
+    }
+
+    .star-rating input:checked ~ label,
+    .star-rating label:hover,
+    .star-rating label:hover ~ label {
+        color: #EAB308;
+    }
+
+    .star-rating input:focus-visible + label {
+        outline: 2px solid #74121D;
+        border-radius: 4px;
+    }
+
+    .identity-option {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px;
+        border: 1px solid #DEC0BE;
+        border-radius: 12px;
+        cursor: pointer;
+        background: #FFFDF9;
+    }
+
+    .identity-option:has(input:checked) {
+        border-color: #74121D;
+        background: #FFEDEC;
+    }
+
+    .identity-option input {
+        accent-color: #74121D;
+    }
+</style>
+
+<div class="container py-5">
+
     <div class="row justify-content-center">
-        <div class="col-md-7">
 
-            <div class="card shadow-sm">
-                <div class="card-body p-4">
+        <div class="col-md-8 col-lg-6">
 
-                    <h2>Write a Review</h2>
+            <div class="lagilap-card p-4 p-md-5">
 
-                    <p class="text-muted">
-                        Share your experience with @ViewBag.StallName.
-                    </p>
+                <span class="badge rounded-pill px-3 py-2 mb-3"
+                      style="background:#FFEDEC; color:#74121D;">
+                    REVIEWS &amp; RATINGS
+                </span>
 
-                    <span class="badge bg-success">
+                <h2 class="font-display mb-2"
+                    style="color:#74121D;">
+                    Rate Your Experience
+                </h2>
+
+                <p class="text-muted mb-3">
+                    Share your experience with
+                    <strong>@ViewBag.StallName</strong>.
+                </p>
+
+                <div class="d-flex flex-wrap gap-2">
+
+                    <span class="badge rounded-pill px-3 py-2"
+                          style="background:#D9F5E5; color:#0D3D24;">
                         Verified Student
                     </span>
 
-                    <span class="badge bg-primary">
+                    <span class="badge rounded-pill px-3 py-2"
+                          style="background:#F6F4E9; color:#74121D;">
                         Completed Order
                     </span>
 
-                    <hr />
+                </div>
 
-                    <form asp-controller="Reviews"
-                          asp-action="Create"
-                          method="post">
+                <hr />
 
-                        <div asp-validation-summary="All"
-                             class="text-danger"></div>
+                <form asp-controller="Reviews"
+                      asp-action="Create"
+                      method="post">
 
-                        <input type="hidden" asp-for="OrderId" />
+                    @Html.AntiForgeryToken()
 
-                        <div class="mb-3">
+                    <div asp-validation-summary="All"
+                         class="text-danger small mb-3">
+                    </div>
 
-                            <label asp-for="Rating" class="form-label">
-                                Your Rating
-                            </label>
+                    <input type="hidden" asp-for="OrderId" />
 
-                            <select asp-for="Rating"
-                                    class="form-select"
-                                    required>
+                    <!-- Star Rating -->
 
-                                <option value="">Select your rating</option>
-                                <option value="5">★★★★★ - Excellent</option>
-                                <option value="4">★★★★☆ - Very Good</option>
-                                <option value="3">★★★☆☆ - Good</option>
-                                <option value="2">★★☆☆☆ - Fair</option>
-                                <option value="1">★☆☆☆☆ - Poor</option>
+                    <div class="mb-4 text-center">
 
-                            </select>
+                        <h5 class="fw-semibold">
+                            How was your experience?
+                        </h5>
 
-                            <span asp-validation-for="Rating"
-                                  class="text-danger"></span>
+                        <div class="star-rating">
+
+                            <input asp-for="Rating"
+                                   type="radio"
+                                   id="star5"
+                                   value="5"
+                                   required />
+
+                            <label for="star5"
+                                   title="Excellent"
+                                   aria-label="5 stars">★</label>
+
+                            <input asp-for="Rating"
+                                   type="radio"
+                                   id="star4"
+                                   value="4" />
+
+                            <label for="star4"
+                                   title="Very Good"
+                                   aria-label="4 stars">★</label>
+
+                            <input asp-for="Rating"
+                                   type="radio"
+                                   id="star3"
+                                   value="3" />
+
+                            <label for="star3"
+                                   title="Good"
+                                   aria-label="3 stars">★</label>
+
+                            <input asp-for="Rating"
+                                   type="radio"
+                                   id="star2"
+                                   value="2" />
+
+                            <label for="star2"
+                                   title="Fair"
+                                   aria-label="2 stars">★</label>
+
+                            <input asp-for="Rating"
+                                   type="radio"
+                                   id="star1"
+                                   value="1" />
+
+                            <label for="star1"
+                                   title="Poor"
+                                   aria-label="1 star">★</label>
 
                         </div>
 
-                        <div class="mb-3">
+                        <p id="ratingText"
+                           class="small text-muted mt-2">
+                            Select your rating
+                        </p>
 
-                            <label asp-for="Comment" class="form-label">
-                                Your Review (Optional)
-                            </label>
+                        <span asp-validation-for="Rating"
+                              class="text-danger small">
+                        </span>
 
-                            <textarea asp-for="Comment"
-                                      class="form-control"
-                                      rows="5"
-                                      maxlength="500"
-                                      placeholder="Share your experience...">
-                            </textarea>
+                    </div>
+
+                    <!-- Review Comment -->
+
+                    <div class="mb-4">
+
+                        <label asp-for="Comment"
+                               class="form-label fw-semibold">
+                            Your Review (Optional)
+                        </label>
+
+                        <textarea asp-for="Comment"
+                                  id="reviewComment"
+                                  class="form-control rounded-3"
+                                  rows="5"
+                                  maxlength="500"
+                                  placeholder="Share your experience with this food stall..."
+                                  style="background:#FFFDF9;
+                                         border:1px solid #DEC0BE;"></textarea>
+
+                        <div class="d-flex justify-content-between mt-2">
 
                             <small class="text-muted">
                                 Maximum of 500 characters.
                             </small>
 
-                            <span asp-validation-for="Comment"
-                                  class="text-danger"></span>
+                            <small id="characterCount"
+                                   class="text-muted">
+                                0/500
+                            </small>
 
                         </div>
 
-                        <button type="submit"
-                                class="btn btn-success w-100">
-                            Submit Review
-                        </button>
+                        <span asp-validation-for="Comment"
+                              class="text-danger small">
+                        </span>
 
-                        <a asp-controller="Stalls"
-                           asp-action="Details"
-                           asp-route-id="@Model.StallId"
-                           class="btn btn-outline-secondary w-100 mt-2">
-                            Cancel
-                        </a>
+                    </div>
 
-                    </form>
+                    <!-- Reviewer Identity -->
 
-                </div>
+                    <fieldset class="mb-4">
+
+                        <legend class="fs-6 fw-semibold mb-2">
+                            Reviewer Identity
+                        </legend>
+
+                        <p class="small text-muted">
+                            Choose how your name will appear
+                            in the public reviews section.
+                        </p>
+
+                        <div class="d-flex flex-column gap-2">
+
+                            <!-- Show Actual Name -->
+
+                            <label class="identity-option"
+                                   for="showName">
+
+                                <input asp-for="IsAnonymous"
+                                       type="radio"
+                                       id="showName"
+                                       value="false" />
+
+                                <div>
+
+                                    <div class="fw-semibold">
+                                        Show my name
+                                    </div>
+
+                                    <small class="text-muted">
+                                        @studentName
+                                    </small>
+
+                                </div>
+
+                            </label>
+
+                            <!-- Anonymous Review -->
+
+                            <label class="identity-option"
+                                   for="hideName">
+
+                                <input asp-for="IsAnonymous"
+                                       type="radio"
+                                       id="hideName"
+                                       value="true" />
+
+                                <div>
+
+                                    <div class="fw-semibold">
+                                        Post anonymously
+                                    </div>
+
+                                    <small class="text-muted">
+                                        @maskedName
+                                    </small>
+
+                                </div>
+
+                            </label>
+
+                        </div>
+
+                        <span asp-validation-for="IsAnonymous"
+                              class="text-danger small">
+                        </span>
+
+                        <div class="small text-muted mt-3">
+
+                            Your actual identity remains available
+                            to authorized administrators for
+                            moderation purposes. Masking your name
+                            does not guarantee complete anonymity.
+
+                        </div>
+
+                    </fieldset>
+
+                    <!-- Public Name Preview -->
+
+                    <div class="rounded-3 p-3 mb-4"
+                         style="background:#F6F4E9;
+                                border:1px solid #DEC0BE;">
+
+                        <div class="small text-muted mb-2">
+                            Public Review Preview
+                        </div>
+
+                        <div id="reviewerPreview"
+                             class="fw-bold"
+                             style="color:#74121D;"
+                             data-full-name="@studentName"
+                             data-masked-name="@maskedName"
+                             aria-live="polite">
+
+                            @(Model.IsAnonymous ? maskedName : studentName)
+
+                        </div>
+
+                        <div class="small text-success fw-semibold">
+                            ✓ Verified Student
+                        </div>
+
+                        <div id="previewStars"
+                             style="color:#B8860B; font-size:20px;">
+                            ☆☆☆☆☆
+                        </div>
+
+                        <div id="previewComment"
+                             class="small mt-2"
+                             style="white-space:pre-wrap; overflow-wrap:anywhere;">
+                            Your review will appear here.
+                        </div>
+
+                    </div>
+
+                    <!-- Submit Button -->
+
+                    <button type="submit"
+                            class="btn lagilap-btn-primary rounded-pill w-100 py-2 fw-semibold">
+
+                        Submit Review
+
+                    </button>
+
+                    <!-- Cancel Button -->
+
+                    <a asp-controller="Stalls"
+                       asp-action="Details"
+                       asp-route-id="@Model.StallId"
+                       class="btn rounded-pill w-100 mt-2 py-2"
+                       style="background:#F6F4E9;
+                              border:1px solid #DEC0BE;">
+
+                        Cancel
+
+                    </a>
+
+                </form>
+
             </div>
 
         </div>
+
     </div>
+
 </div>
+
+<script>
+    (() => {
+
+        const ratings = document.querySelectorAll(
+            '.star-rating input'
+        );
+
+        const ratingText = document.getElementById(
+            'ratingText'
+        );
+
+        const previewStars = document.getElementById(
+            'previewStars'
+        );
+
+        const ratingLabels = {
+            1: 'Poor',
+            2: 'Fair',
+            3: 'Good',
+            4: 'Very Good',
+            5: 'Excellent'
+        };
+
+        function updateRating() {
+
+            const selected = document.querySelector(
+                '.star-rating input:checked'
+            );
+
+            const value = selected
+                ? Number(selected.value)
+                : 0;
+
+            ratingText.textContent = value
+                ? ratingLabels[value]
+                : 'Select your rating';
+
+            previewStars.textContent =
+                '★'.repeat(value) +
+                '☆'.repeat(5 - value);
+        }
+
+        ratings.forEach(rating => {
+            rating.addEventListener(
+                'change',
+                updateRating
+            );
+        });
+
+        const comment = document.getElementById(
+            'reviewComment'
+        );
+
+        const characterCount = document.getElementById(
+            'characterCount'
+        );
+
+        const previewComment = document.getElementById(
+            'previewComment'
+        );
+
+        function updateComment() {
+
+            characterCount.textContent =
+                comment.value.length + '/500';
+
+            previewComment.textContent =
+                comment.value.trim() ||
+                'Your review will appear here.';
+        }
+
+        comment.addEventListener(
+            'input',
+            updateComment
+        );
+
+        const identityOptions = document.querySelectorAll(
+            'input[name="IsAnonymous"]'
+        );
+
+        const reviewerPreview = document.getElementById(
+            'reviewerPreview'
+        );
+
+        function updateIdentity() {
+
+            const selected = document.querySelector(
+                'input[name="IsAnonymous"]:checked'
+            );
+
+            const isAnonymous =
+                selected?.value === 'true';
+
+            reviewerPreview.textContent = isAnonymous
+                ? reviewerPreview.dataset.maskedName
+                : reviewerPreview.dataset.fullName;
+        }
+
+        identityOptions.forEach(option => {
+            option.addEventListener(
+                'change',
+                updateIdentity
+            );
+        });
+
+        updateRating();
+        updateComment();
+        updateIdentity();
+
+    })();
+</script>

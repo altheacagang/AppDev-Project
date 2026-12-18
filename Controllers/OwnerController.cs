@@ -1,3 +1,4 @@
+
 using System.Security.Claims;
 using LaGilap.Data;
 using LaGilap.Models;
@@ -20,7 +21,8 @@ namespace LaGilap.Controllers
 
         private async Task<Stall> GetOrCreateCurrentOwnerStallAsync()
         {
-            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? string.Empty;
 
             var stall = await _context.Stalls
                 .Include(s => s.Products)
@@ -31,15 +33,7 @@ namespace LaGilap.Controllers
                 return stall;
             }
 
-            // Fallback to an existing stall if one was seeded without matching OwnerId, or create one
-            stall = await _context.Stalls
-                .Include(s => s.Products)
-                .FirstOrDefaultAsync();
-
-            if (stall != null)
-            {
-                return stall;
-            }
+            // Create a stall for the current owner only.
 
             stall = new Stall
             {
@@ -56,12 +50,27 @@ namespace LaGilap.Controllers
 
             _context.Stalls.Add(stall);
             await _context.SaveChangesAsync();
+
             return stall;
+        }
+
+        // Mask the reviewer's name when anonymous mode is selected.
+
+        private static string MaskName(string fullName)
+        {
+            return string.Join(" ",
+                fullName.Trim()
+                    .ToUpperInvariant()
+                    .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(word => word.Length <= 2
+                        ? new string('*', word.Length)
+                        : $"{word[0]}{new string('*', word.Length - 2)}{word[^1]}"));
         }
 
         public async Task<IActionResult> Index()
         {
             var stall = await GetOrCreateCurrentOwnerStallAsync();
+
             var products = await _context.Products
                 .Where(p => p.StallId == stall.StallId)
                 .OrderBy(p => p.ProductId)
@@ -70,8 +79,11 @@ namespace LaGilap.Controllers
             ViewBag.Stall = stall;
             ViewBag.Products = products;
 
-            // Only orders from stalls this user really owns
-            var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+            // Only orders from stalls owned by the current user.
+
+            var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? string.Empty;
+
             var ownerOrders = _context.Orders
                 .AsNoTracking()
                 .Include(o => o.Stall)
@@ -80,12 +92,16 @@ namespace LaGilap.Controllers
                     .ThenInclude(i => i.Product)
                 .Where(o => o.Stall!.OwnerId == ownerId);
 
+            // Active orders.
+
             ViewBag.ActiveOrders = await ownerOrders
                 .Where(o => o.Status == OrderStatus.Confirmed
                          || o.Status == OrderStatus.Preparing
                          || o.Status == OrderStatus.ReadyForPickup)
                 .OrderBy(o => o.PickupTime)
                 .ToListAsync();
+
+            // Finished orders.
 
             ViewBag.FinishedOrders = await ownerOrders
                 .Where(o => o.Status == OrderStatus.Completed
@@ -96,6 +112,60 @@ namespace LaGilap.Controllers
                 .Take(5)
                 .ToListAsync();
 
+            // FR-012 and FR-013: Actual Student Reviews.
+
+            var reviews = await _context.Reviews
+                .AsNoTracking()
+                .Where(r => r.StallId == stall.StallId
+                         && r.Stall!.OwnerId == ownerId
+                         && r.Order!.Status == OrderStatus.Completed)
+                .OrderByDescending(r => r.CreatedAt)
+                .ThenByDescending(r => r.ReviewId)
+                .ToListAsync();
+
+            // Retrieve reviewer names from the database.
+
+            var reviewNames = await _context.Reviews
+                .AsNoTracking()
+                .Where(r => r.StallId == stall.StallId
+                         && r.Stall!.OwnerId == ownerId
+                         && r.Order!.Status == OrderStatus.Completed)
+                .Select(r => new
+                {
+                    r.ReviewId,
+                    r.IsAnonymous,
+                    FullName = r.Student != null
+                        ? r.Student.FullName
+                        : "Student"
+                })
+                .ToListAsync();
+
+            var reviewerNames = new Dictionary<int, string>();
+
+            foreach (var review in reviewNames)
+            {
+                var fullName = string.IsNullOrWhiteSpace(review.FullName)
+                    ? "Student"
+                    : review.FullName.Trim().ToUpperInvariant();
+
+                reviewerNames[review.ReviewId] = review.IsAnonymous
+                    ? MaskName(fullName)
+                    : fullName;
+            }
+
+            ViewBag.StudentReviews = reviews;
+            ViewBag.ReviewerNames = reviewerNames;
+            ViewBag.TotalReviews = reviews.Count;
+
+            ViewBag.AverageRating = reviews.Any()
+                ? reviews.Average(r => r.Rating)
+                : 0.0;
+
+            ViewBag.RatingBreakdown = Enumerable.Range(1, 5)
+                .ToDictionary(
+                    star => star,
+                    star => reviews.Count(r => r.Rating == star));
+
             return View();
         }
 
@@ -103,6 +173,7 @@ namespace LaGilap.Controllers
         public async Task<IActionResult> StallInfo()
         {
             var stall = await GetOrCreateCurrentOwnerStallAsync();
+
             return View(stall);
         }
 
@@ -121,18 +192,27 @@ namespace LaGilap.Controllers
                 stall.StallName = StallName.Trim();
             }
 
-            stall.Landmark = string.IsNullOrWhiteSpace(Landmark) ? stall.Landmark : Landmark.Trim();
+            stall.Landmark = string.IsNullOrWhiteSpace(Landmark)
+                ? stall.Landmark
+                : Landmark.Trim();
+
             stall.Description = Description?.Trim();
+
             stall.OpenTime = OpenTime ?? stall.OpenTime;
             stall.CloseTime = CloseTime ?? stall.CloseTime;
 
             await _context.SaveChangesAsync();
-            TempData["StatusMessage"] = $@"Saved ""{stall.StallName}"" ({stall.Landmark ?? "Lagoon"}).";
+
+            TempData["StatusMessage"] =
+                $@"Saved ""{stall.StallName}"" ({stall.Landmark ?? "Lagoon"}).";
+
             return RedirectToAction(nameof(Index));
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> UpdateMapPin(decimal? Latitude, decimal? Longitude)
+        public async Task<IActionResult> UpdateMapPin(
+            decimal? Latitude,
+            decimal? Longitude)
         {
             var stall = await GetOrCreateCurrentOwnerStallAsync();
 
@@ -140,7 +220,10 @@ namespace LaGilap.Controllers
             stall.Longitude = Longitude ?? stall.Longitude;
 
             await _context.SaveChangesAsync();
-            TempData["StatusMessage"] = $@"Updated map pin coordinates ({stall.Latitude}, {stall.Longitude}).";
+
+            TempData["StatusMessage"] =
+                $@"Updated map pin coordinates ({stall.Latitude}, {stall.Longitude}).";
+
             return RedirectToAction(nameof(Index));
         }
 
@@ -148,7 +231,12 @@ namespace LaGilap.Controllers
         public async Task<IActionResult> CreateMenu()
         {
             var stall = await GetOrCreateCurrentOwnerStallAsync();
-            return View(new Product { StallId = stall.StallId, IsAvailable = true });
+
+            return View(new Product
+            {
+                StallId = stall.StallId,
+                IsAvailable = true
+            });
         }
 
         [HttpPost, ValidateAntiForgeryToken]
@@ -163,7 +251,9 @@ namespace LaGilap.Controllers
 
             if (string.IsNullOrWhiteSpace(ProductName) || Price < 0.1m)
             {
-                TempData["StatusMessage"] = "Please provide a valid product name and price (at least ₱0.10).";
+                TempData["StatusMessage"] =
+                    "Please provide a valid product name and price (at least ₱0.10).";
+
                 return RedirectToAction(nameof(Index));
             }
 
@@ -172,25 +262,35 @@ namespace LaGilap.Controllers
                 StallId = stall.StallId,
                 CategoryId = CategoryId,
                 ProductName = ProductName.Trim(),
-                Description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim(),
+                Description = string.IsNullOrWhiteSpace(Description)
+                    ? null
+                    : Description.Trim(),
                 Price = Price,
                 IsAvailable = IsAvailable
             };
 
             _context.Products.Add(product);
+
             await _context.SaveChangesAsync();
 
-            TempData["StatusMessage"] = $@"Added ""{product.ProductName}"" (₱{product.Price:0.00}) to {stall.StallName}.";
+            TempData["StatusMessage"] =
+                $@"Added ""{product.ProductName}"" (₱{product.Price:0.00}) to {stall.StallName}.";
+
             return RedirectToAction(nameof(Index));
         }
 
         [HttpGet]
         public async Task<IActionResult> EditMenu(int id)
         {
-            var product = await _context.Products.FindAsync(id);
+            var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            var product = await _context.Products
+                .FirstOrDefaultAsync(p => p.ProductId == id
+                                       && p.Stall!.OwnerId == ownerId);
+
             if (product == null)
             {
-                return RedirectToAction(nameof(Index));
+                return NotFound();
             }
 
             return View(product);
@@ -204,10 +304,15 @@ namespace LaGilap.Controllers
             decimal Price,
             bool IsAvailable)
         {
-            var product = await _context.Products.FindAsync(ProductId);
+            var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            var product = await _context.Products
+                .FirstOrDefaultAsync(p => p.ProductId == ProductId
+                                       && p.Stall!.OwnerId == ownerId);
+
             if (product == null)
             {
-                return RedirectToAction(nameof(Index));
+                return NotFound();
             }
 
             if (!string.IsNullOrWhiteSpace(ProductName))
@@ -215,55 +320,90 @@ namespace LaGilap.Controllers
                 product.ProductName = ProductName.Trim();
             }
 
-            product.Description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim();
+            product.Description = string.IsNullOrWhiteSpace(Description)
+                ? null
+                : Description.Trim();
+
             if (Price >= 0.1m)
             {
                 product.Price = Price;
             }
+
             product.IsAvailable = IsAvailable;
 
             await _context.SaveChangesAsync();
-            TempData["StatusMessage"] = $@"Updated ""{product.ProductName}"" (₱{product.Price:0.00}).";
+
+            TempData["StatusMessage"] =
+                $@"Updated ""{product.ProductName}"" (₱{product.Price:0.00}).";
+
             return RedirectToAction(nameof(Index));
         }
 
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteMenu(int id)
         {
-            var product = await _context.Products.FindAsync(id);
-            if (product != null)
+            var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            var product = await _context.Products
+                .FirstOrDefaultAsync(p => p.ProductId == id
+                                       && p.Stall!.OwnerId == ownerId);
+
+            if (product == null)
             {
-                _context.Products.Remove(product);
-                await _context.SaveChangesAsync();
-                TempData["StatusMessage"] = $@"Removed ""{product.ProductName}"" from menu.";
+                return NotFound();
             }
+
+            _context.Products.Remove(product);
+
+            await _context.SaveChangesAsync();
+
+            TempData["StatusMessage"] =
+                $@"Removed ""{product.ProductName}"" from menu.";
 
             return RedirectToAction(nameof(Index));
         }
 
-        // FR-024: Order Completion - Stall owner confirms cash received and marks order completed
+        // FR-024: Order Completion.
+        // Owner confirms cash received and marks order completed.
+
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> MarkCompleted(int orderId, bool cashReceived = false, string? returnUrl = null)
+        public async Task<IActionResult> MarkCompleted(
+            int orderId,
+            bool cashReceived = false,
+            string? returnUrl = null)
         {
             var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
             var order = await _context.Orders
                 .Include(o => o.Stall)
-                .FirstOrDefaultAsync(o => o.OrderId == orderId && o.Stall != null && o.Stall.OwnerId == ownerId);
+                .FirstOrDefaultAsync(o => o.OrderId == orderId
+                                       && o.Stall != null
+                                       && o.Stall.OwnerId == ownerId);
 
-            if (order == null) return NotFound();
+            if (order == null)
+            {
+                return NotFound();
+            }
+
+            var redirectUrl = Url.IsLocalUrl(returnUrl)
+                ? returnUrl!
+                : Url.Action(nameof(Index))!;
 
             if (order.Status != OrderStatus.ReadyForPickup)
             {
-                TempData["Error"] = "Only orders that are Ready for Pickup can be marked as paid and completed.";
-                return Redirect(returnUrl ?? Url.Action(nameof(Index))!);
+                TempData["Error"] =
+                    "Only orders that are Ready for Pickup can be marked as paid and completed.";
+
+                return LocalRedirect(redirectUrl);
             }
 
             if (!cashReceived)
             {
-                TempData["Error"] = "Please confirm that cash was received before completing the order.";
-                return Redirect(returnUrl ?? Url.Action(nameof(Index))!);
+                TempData["Error"] =
+                    "Please confirm that cash was received before completing the order.";
+
+                return LocalRedirect(redirectUrl);
             }
 
             order.IsPaid = true;
@@ -272,16 +412,22 @@ namespace LaGilap.Controllers
 
             await _context.SaveChangesAsync();
 
-            TempData["Success"] = $"Order #{order.OrderId} marked as Paid and Completed.";
-            return Redirect(returnUrl ?? Url.Action(nameof(Index))!);
+            TempData["Success"] =
+                $"Order #{order.OrderId} marked as Paid and Completed.";
+
+            return LocalRedirect(redirectUrl);
         }
 
-        // Moves an order to its next status. It is checked and updated in one step, so an owner
-        // cannot skip a step, change another stall's order, or accept one the student just cancelled.
+        // Move an order to its next valid status.
+
         private async Task<IActionResult> ChangeStatusAsync(
-            int orderId, OrderStatus from, OrderStatus to, string doneText)
+            int orderId,
+            OrderStatus from,
+            OrderStatus to,
+            string doneText)
         {
-            var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+            var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? string.Empty;
 
             var changed = await _context.Orders
                 .Where(o => o.OrderId == orderId
@@ -290,43 +436,81 @@ namespace LaGilap.Controllers
                 .ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, to));
 
             if (changed == 1)
-                TempData["Success"] = $"Order #{orderId} {doneText}";
+            {
+                TempData["Success"] =
+                    $"Order #{orderId} {doneText}";
+            }
             else
-                TempData["Error"] = $"Order #{orderId} could not be updated. It may have been cancelled or already changed.";
+            {
+                TempData["Error"] =
+                    $"Order #{orderId} could not be updated. It may have been cancelled or already changed.";
+            }
 
             return RedirectToAction(nameof(Index));
         }
 
-        // Owner accepts the order. The student can no longer cancel after this.
+        // Owner accepts an incoming order.
+
         [HttpPost, ValidateAntiForgeryToken]
-        public Task<IActionResult> AcceptOrder(int orderId) =>
-            ChangeStatusAsync(orderId, OrderStatus.Confirmed, OrderStatus.Preparing,
+        public Task<IActionResult> AcceptOrder(int orderId)
+        {
+            return ChangeStatusAsync(
+                orderId,
+                OrderStatus.Confirmed,
+                OrderStatus.Preparing,
                 "accepted. It is now being prepared.");
+        }
+
+        // Owner rejects an incoming order.
 
         [HttpPost, ValidateAntiForgeryToken]
-        public Task<IActionResult> RejectOrder(int orderId) =>
-            ChangeStatusAsync(orderId, OrderStatus.Confirmed, OrderStatus.Rejected, "was rejected.");
+        public Task<IActionResult> RejectOrder(int orderId)
+        {
+            return ChangeStatusAsync(
+                orderId,
+                OrderStatus.Confirmed,
+                OrderStatus.Rejected,
+                "was rejected.");
+        }
+
+        // Owner marks the order as ready for pickup.
 
         [HttpPost, ValidateAntiForgeryToken]
-        public Task<IActionResult> MarkReady(int orderId) =>
-            ChangeStatusAsync(orderId, OrderStatus.Preparing, OrderStatus.ReadyForPickup,
+        public Task<IActionResult> MarkReady(int orderId)
+        {
+            return ChangeStatusAsync(
+                orderId,
+                OrderStatus.Preparing,
+                OrderStatus.ReadyForPickup,
                 "is ready for pickup.");
+        }
 
-        // Only possible once the pickup time has passed
+        // Owner marks an order as no-show after pickup time.
+
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> MarkNoShow(int orderId)
         {
             var now = PickupSlots.ManilaNow();
+
+            var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
             var tooEarly = await _context.Orders
-                .AnyAsync(o => o.OrderId == orderId && o.PickupTime > now);
+                .AnyAsync(o => o.OrderId == orderId
+                            && o.Stall!.OwnerId == ownerId
+                            && o.PickupTime > now);
 
             if (tooEarly)
             {
-                TempData["Error"] = "You can only mark a no-show after the pickup time has passed.";
+                TempData["Error"] =
+                    "You can only mark a no-show after the pickup time has passed.";
+
                 return RedirectToAction(nameof(Index));
             }
 
-            return await ChangeStatusAsync(orderId, OrderStatus.ReadyForPickup, OrderStatus.NoShow,
+            return await ChangeStatusAsync(
+                orderId,
+                OrderStatus.ReadyForPickup,
+                OrderStatus.NoShow,
                 "was marked as a no-show.");
         }
     }

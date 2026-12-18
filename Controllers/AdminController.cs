@@ -151,6 +151,34 @@ namespace LaGilap.Controllers
             return View("StudentVerification", vm);
         }
 
+        // ---------- Reviews and Ratings ----------
+        [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> Reviews()
+        {
+            var reviews = await _context.Reviews
+                .AsNoTracking()
+                .Include(r => r.Student)
+                .Include(r => r.Stall)
+                .OrderByDescending(r => r.CreatedAt)
+                .ThenByDescending(r => r.ReviewId)
+                .ToListAsync();
+
+            ViewBag.TotalReviews = reviews.Count;
+
+            ViewBag.AnonymousCount = reviews.Count(
+                r => r.IsAnonymous);
+
+            ViewBag.PublicCount = reviews.Count(
+                r => !r.IsAnonymous);
+
+            ViewBag.AverageRating = reviews.Any()
+                ? reviews.Average(r => r.Rating)
+                : 0.0;
+
+            return View("Reviews", reviews);
+    }
+
         // ---------- View Student ID or COR ----------
         [HttpGet]
         public async Task<IActionResult> ViewIdImage(int id)
