@@ -1,4 +1,3 @@
-
 using System.Security.Claims;
 using LaGilap.Data;
 using LaGilap.Models;
@@ -26,7 +25,10 @@ namespace LaGilap.Controllers
 
             var stall = await _context.Stalls
                 .Include(s => s.Products)
-                .FirstOrDefaultAsync(s => s.OwnerId == userId);
+                .Where(s => s.OwnerId == userId)
+                .OrderByDescending(s => s.StallNumber.HasValue)
+                .ThenBy(s => s.StallId)
+                .FirstOrDefaultAsync();
 
             if (stall != null)
             {
@@ -308,6 +310,13 @@ namespace LaGilap.Controllers
             decimal? Longitude)
         {
             var stall = await GetOrCreateCurrentOwnerStallAsync();
+
+            // Numbered stalls use their fixed physical map slots.
+            if (stall.StallNumber.HasValue)
+            {
+                TempData["Error"] = "Your assigned stall has a fixed map location.";
+                return RedirectToAction(nameof(Index));
+            }
 
             stall.Latitude = Latitude ?? stall.Latitude;
             stall.Longitude = Longitude ?? stall.Longitude;

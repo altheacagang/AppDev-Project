@@ -127,9 +127,11 @@
                                  color:#74121D;
                                  font-size:12px;">
 
-                        @(string.IsNullOrWhiteSpace(Model.Landmark)
-                            ? $"Stall #{Model.StallId:00}"
-                            : Model.Landmark)
+                        @(Model.IsStudentLatag
+                            ? "Student Latag"
+                            : Model.StallNumber.HasValue
+                                ? $"Stall #{Model.StallNumber.Value:00}"
+                                : "Not assigned")
 
                     </span>
 
@@ -150,6 +152,11 @@
                     @Model.StallName
 
                 </h1>
+
+                @if (!string.IsNullOrWhiteSpace(Model.Landmark))
+                {
+                    <p class="small text-muted mb-2">@Model.Landmark</p>
+                }
 
                 <!-- Stall Rating Summary -->
 

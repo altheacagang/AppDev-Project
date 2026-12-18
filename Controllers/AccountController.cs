@@ -1,5 +1,4 @@
-﻿
-using LaGilap.Data;
+﻿using LaGilap.Data;
 using LaGilap.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -29,7 +28,15 @@ namespace LaGilap.Controllers
 
         // ---------- Register ----------
         [HttpGet]
-        public IActionResult Register() => View();
+        public async Task<IActionResult> Register() => await RegistrationViewAsync();
+
+        private async Task<IActionResult> RegistrationViewAsync()
+        {
+            ViewBag.OccupiedStallNumbers = await _context.Stalls
+                .AsNoTracking().Where(s => s.StallNumber.HasValue)
+                .Select(s => s.StallNumber!.Value).ToListAsync();
+            return View("Register");
+        }
 
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> Register(
@@ -41,7 +48,8 @@ namespace LaGilap.Controllers
             string? ContactNumber,
             string? StudentNumber,
             string? StallName,
-            IFormFile? ProofFile)
+            IFormFile? ProofFile,
+            int? StallNumber)
         {
             if (string.IsNullOrWhiteSpace(Email) ||
                 string.IsNullOrWhiteSpace(Password))
@@ -50,7 +58,7 @@ namespace LaGilap.Controllers
                     string.Empty,
                     "Email and password are required.");
 
-                return View();
+                return await RegistrationViewAsync();
             }
 
             bool isStudentLatag = SelectedRole == "Latag";
@@ -69,7 +77,25 @@ namespace LaGilap.Controllers
                     string.Empty,
                     "Please choose Student, Stall Owner, or Student Seller.");
 
-                return View();
+                return await RegistrationViewAsync();
+            }
+
+            if (SelectedRole == "Owner" && !isStudentLatag)
+            {
+                if (!StallNumber.HasValue || StallNumber.Value < 1 || StallNumber.Value > 27 || !ModelState.IsValid)
+                {
+                    ModelState.AddModelError(string.Empty, "Select a valid stall number from 01 to 27.");
+                    return await RegistrationViewAsync();
+                }
+                if (await _context.Stalls.AnyAsync(s => s.StallNumber == StallNumber))
+                {
+                    ModelState.AddModelError(string.Empty, "That stall number is already occupied.");
+                    return await RegistrationViewAsync();
+                }
+            }
+            else
+            {
+                StallNumber = null;
             }
 
             if (Password != ConfirmPassword)
@@ -78,7 +104,7 @@ namespace LaGilap.Controllers
                     string.Empty,
                     "Passwords do not match.");
 
-                return View();
+                return await RegistrationViewAsync();
             }
 
             if (requiresProof)
@@ -89,7 +115,7 @@ namespace LaGilap.Controllers
                         string.Empty,
                         "Please upload your PUP Student ID or COR.");
 
-                    return View();
+                    return await RegistrationViewAsync();
                 }
 
                 var allowedExtensions = new[]
@@ -106,7 +132,7 @@ namespace LaGilap.Controllers
                         string.Empty,
                         "Proof of identity must be a JPG, PNG, or PDF file.");
 
-                    return View();
+                    return await RegistrationViewAsync();
                 }
 
                 const long maxBytes = 5 * 1024 * 1024;
@@ -117,10 +143,11 @@ namespace LaGilap.Controllers
                         string.Empty,
                         "Proof of identity must be 5 MB or smaller.");
 
-                    return View();
+                    return await RegistrationViewAsync();
                 }
             }
 
+            await using var transaction = await _context.Database.BeginTransactionAsync();
             var user = new ApplicationUser
             {
                 UserName = Email,
@@ -135,6 +162,8 @@ namespace LaGilap.Controllers
 
             if (!createResult.Succeeded)
             {
+                await transaction.RollbackAsync();
+                _context.ChangeTracker.Clear();
                 foreach (var error in createResult.Errors)
                 {
                     ModelState.AddModelError(
@@ -142,11 +171,18 @@ namespace LaGilap.Controllers
                         error.Description);
                 }
 
-                return View();
+                return await RegistrationViewAsync();
             }
 
-            await _userManager.AddToRoleAsync(
-                user, SelectedRole);
+            var roleResult = await _userManager.AddToRoleAsync(user, SelectedRole);
+            if (!roleResult.Succeeded)
+            {
+                await transaction.RollbackAsync();
+                _context.ChangeTracker.Clear();
+                foreach (var error in roleResult.Errors)
+                    ModelState.AddModelError(string.Empty, error.Description);
+                return await RegistrationViewAsync();
+            }
 
             if (requiresProof &&
                 ProofFile != null &&
@@ -201,6 +237,8 @@ namespace LaGilap.Controllers
                 var stall = new Stall
                 {
                     OwnerId = user.Id,
+                    StallNumber = StallNumber,
+                    IsStudentLatag = isStudentLatag,
 
                     StallName =
                         !string.IsNullOrWhiteSpace(StallName)
@@ -217,7 +255,7 @@ namespace LaGilap.Controllers
 
                     Landmark = isStudentLatag
                         ? "Latag Spot · Lagoon"
-                        : "East Walkway",
+                        : $"Stall #{StallNumber:00} · Lagoon",
 
                     OpenTime = new TimeSpan(8, 0, 0),
                     CloseTime = new TimeSpan(18, 0, 0),
@@ -228,8 +266,21 @@ namespace LaGilap.Controllers
 
                 _context.Stalls.Add(stall);
 
-                await _context.SaveChangesAsync();
+                try
+                {
+                    await _context.SaveChangesAsync();
+                }
+                catch (DbUpdateException)
+                {
+                    await transaction.RollbackAsync();
+                    _context.ChangeTracker.Clear();
+                    ModelState.AddModelError(string.Empty,
+                        "Unable to reserve the stall. It may already be occupied. Please try again.");
+                    return await RegistrationViewAsync();
+                }
             }
+
+            await transaction.CommitAsync();
 
             await _signInManager.SignInAsync(
                 user, isPersistent: false);

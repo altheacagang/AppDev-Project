@@ -374,6 +374,9 @@ namespace LaGilap.Data.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsStudentLatag")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Landmark")
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
@@ -398,11 +401,23 @@ namespace LaGilap.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<int?>("StallNumber")
+                        .HasColumnType("int");
+
                     b.HasKey("StallId");
 
                     b.HasIndex("OwnerId");
 
-                    b.ToTable("Stalls");
+                    b.HasIndex("StallNumber")
+                        .IsUnique()
+                        .HasFilter("[StallNumber] IS NOT NULL");
+
+                    b.ToTable("Stalls", t =>
+                        {
+                            t.HasCheckConstraint("CK_Stall_StallNumber", "[StallNumber] IS NULL OR [StallNumber] BETWEEN 1 AND 27");
+
+                            t.HasCheckConstraint("CK_Stall_StudentLatag", "[IsStudentLatag] = 0 OR [StallNumber] IS NULL");
+                        });
                 });
 
             modelBuilder.Entity("LaGilap.Models.StallImage", b =>

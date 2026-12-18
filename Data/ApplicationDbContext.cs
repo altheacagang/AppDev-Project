@@ -1,4 +1,5 @@
-﻿using LaGilap.Models;
+﻿
+using LaGilap.Models;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -43,6 +44,21 @@ namespace LaGilap.Data
                 e.HasOne(s => s.Owner).WithMany().HasForeignKey(s => s.OwnerId);
                 e.Property(s => s.Latitude).HasPrecision(9, 6);
                 e.Property(s => s.Longitude).HasPrecision(9, 6);
+
+                // Prevent duplicate physical stall numbers
+                e.HasIndex(s => s.StallNumber)
+                    .IsUnique()
+                    .HasFilter("[StallNumber] IS NOT NULL");
+
+                // Only allow stall numbers from 1 to 27
+                e.ToTable(t => t.HasCheckConstraint(
+                    "CK_Stall_StallNumber",
+                    "[StallNumber] IS NULL OR [StallNumber] BETWEEN 1 AND 27"));
+
+                // Student Latag cannot occupy a physical stall number
+                e.ToTable(t => t.HasCheckConstraint(
+                    "CK_Stall_StudentLatag",
+                    "[IsStudentLatag] = 0 OR [StallNumber] IS NULL"));
             });
 
             // Stall Picture Configuration
