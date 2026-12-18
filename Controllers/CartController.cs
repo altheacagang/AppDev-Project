@@ -12,6 +12,9 @@ namespace LaGilap.Controllers
     [Authorize]
     public class CartController : Controller
     {
+        // A student can have at most this many orders in progress
+        public const int MaxActiveOrders = 2;
+
         private readonly ApplicationDbContext _context;
 
         public CartController(ApplicationDbContext context)
@@ -37,7 +40,11 @@ namespace LaGilap.Controllers
                 .Include(o => o.Items)
                     .ThenInclude(i => i.Product)
                 .Where(o => o.StudentId == studentId && o.Status != OrderStatus.Pending)
-                .OrderByDescending(o => o.CreatedAt)
+                // Orders in progress come first, so older ones can still be seen and cancelled
+                .OrderBy(o => o.Status == OrderStatus.Confirmed
+                           || o.Status == OrderStatus.Preparing
+                           || o.Status == OrderStatus.ReadyForPickup ? 0 : 1)
+                .ThenByDescending(o => o.CreatedAt)
                 .Take(5)
                 .ToListAsync();
 
@@ -125,7 +132,9 @@ namespace LaGilap.Controllers
 
             var item = await _context.OrderItems
                 .Include(i => i.Order)
-                .FirstOrDefaultAsync(i => i.OrderItemId == orderItemId && i.Order!.StudentId == studentId);
+                .FirstOrDefaultAsync(i => i.OrderItemId == orderItemId
+                    && i.Order!.StudentId == studentId
+                    && i.Order.Status == OrderStatus.Pending); // only items still in the cart
 
             if (item != null && item.Order != null)
             {
@@ -165,6 +174,19 @@ namespace LaGilap.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            // Pending is only a cart, so it does not count toward the limit
+            var activeCount = await _context.Orders.CountAsync(o =>
+                o.StudentId == studentId &&
+                (o.Status == OrderStatus.Confirmed
+                 || o.Status == OrderStatus.Preparing
+                 || o.Status == OrderStatus.ReadyForPickup));
+
+            if (activeCount >= MaxActiveOrders)
+            {
+                TempData["CartError"] = $"You already have {activeCount} active orders. Pick up or cancel one before placing another.";
+                return RedirectToAction(nameof(Index));
+            }
+
             if (order.Stall == null
                 || !DateTime.TryParseExact(pickupTime, "yyyy-MM-dd'T'HH:mm",
                        CultureInfo.InvariantCulture, DateTimeStyles.None, out var chosen)
@@ -182,6 +204,27 @@ namespace LaGilap.Controllers
             await _context.SaveChangesAsync();
 
             TempData["CartMessage"] = $@"Order #{order.OrderId} placed! Sent to the stall for pickup preparation.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Students can cancel their own order until the stall starts preparing it
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> Cancel(int orderId)
+        {
+            var studentId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+
+            // Checked and updated in one step, in case the stall starts preparing at the same moment
+            var cancelled = await _context.Orders
+                .Where(o => o.OrderId == orderId
+                         && o.StudentId == studentId
+                         && o.Status == OrderStatus.Confirmed)
+                .ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, OrderStatus.Cancelled));
+
+            if (cancelled == 1)
+                TempData["CartMessage"] = $"Order #{orderId} was cancelled.";
+            else
+                TempData["CartError"] = "This order can no longer be cancelled.";
+
             return RedirectToAction(nameof(Index));
         }
     }
