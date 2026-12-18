@@ -6,6 +6,15 @@
     var statusFilter = ViewBag.StatusFilter as string ?? "All";
     var successMessage = TempData["SuccessMessage"] as string;
     var errorMessage = TempData["ErrorMessage"] as string;
+
+    // Badge color for each account type
+    string TypeStyle(string type) => type switch
+    {
+        "Stall Owner" => "background:#74121D;color:#FFFFFF;",
+        "Student Latag" => "background:#FFEED8;color:#7C5800;",
+        "Admin" => "background:#1B1C16;color:#FFFFFF;",
+        _ => "background:#E3EEFC;color:#123A6B;"
+    };
 }
 
 <div class="py-4 d-flex flex-column gap-4">
@@ -64,6 +73,29 @@
         </div>
     </div>
 
+    <!-- Account Types: click a card to see those accounts -->
+    <div class="row g-3">
+        @foreach (var card in new[]
+        {
+            (Type: "Student", Label: "Students", Count: Model.StudentCount),
+            (Type: "Student Latag", Label: "Student Latag Sellers", Count: Model.LatagCount),
+            (Type: "Stall Owner", Label: "Stall Owners", Count: Model.OwnerCount)
+        })
+        {
+            <div class="col-12 col-md-4">
+                <a href="#accounts" data-account-filter="@card.Type"
+                   class="d-flex align-items-center justify-content-between bg-white rounded-4 p-3 shadow-sm text-decoration-none"
+                   style="border: 1px solid var(--lagilap-border, #DEC0BE);">
+                    <span>
+                        <span class="d-block small fw-semibold" style="color: var(--lagilap-muted, #574241);">@card.Label</span>
+                        <span class="h3 fw-bold m-0" style="color: var(--lagilap-ink, #1B1C16);">@card.Count</span>
+                    </span>
+                    <span class="small fw-semibold" style="color: var(--lagilap-maroon, #74121D);">View accounts</span>
+                </a>
+            </div>
+        }
+    </div>
+
     <!-- Verification Queue -->
     <section class="bg-white rounded-4 p-4 shadow-sm" style="border: 1px solid var(--lagilap-border, #DEC0BE);">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
@@ -86,6 +118,7 @@
                 <thead>
                     <tr style="color: var(--lagilap-muted, #574241); border-bottom: 1px solid var(--lagilap-border, #DEC0BE);">
                         <th>Student / Seller</th>
+                        <th>Account Type</th>
                         <th>Student Number</th>
                         <th>Proof File</th>
                         <th>Submitted</th>
@@ -105,10 +138,15 @@
                                 _ => "background:#FFEED8;color:#7C5800;"
                             };
 
+                            var accountType = Model.AccountTypeOf(v.UserId);
+
                             <tr>
                                 <td>
                                     <div class="fw-semibold">@(string.IsNullOrWhiteSpace(v.User?.FullName) ? "PUP Applicant" : v.User.FullName)</div>
                                     <div class="small" style="color: var(--lagilap-muted, #574241);">@(v.User?.Email ?? v.UserId)</div>
+                                </td>
+                                <td>
+                                    <span class="badge rounded-pill px-3 py-1" style="@TypeStyle(accountType)">@accountType</span>
                                 </td>
                                 <td class="font-mono-code small fw-semibold">@v.StudentIdNumber</td>
                                 <td>
@@ -163,7 +201,7 @@
                     else
                     {
                         <tr>
-                            <td colspan="6" class="text-center py-4" style="color: var(--lagilap-muted, #574241);">
+                            <td colspan="7" class="text-center py-4" style="color: var(--lagilap-muted, #574241);">
                                 No verification requests found for this filter.
                             </td>
                         </tr>
@@ -174,14 +212,27 @@
     </section>
 
     <!-- Account Directory & Suspension Controls -->
-    <section class="bg-white rounded-4 p-4 shadow-sm" style="border: 1px solid var(--lagilap-border, #DEC0BE);">
-        <h2 class="h5 fw-bold mb-3" style="color: var(--lagilap-maroon, #74121D);">Registered Accounts</h2>
+    <section id="accounts" class="bg-white rounded-4 p-4 shadow-sm" style="border: 1px solid var(--lagilap-border, #DEC0BE); scroll-margin-top: 16px;">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <h2 class="h5 fw-bold m-0" style="color: var(--lagilap-maroon, #74121D);">Registered Accounts</h2>
+            <div class="d-flex flex-wrap gap-2">
+                @foreach (var type in new[] { "All", "Student", "Student Latag", "Stall Owner", "Admin" })
+                {
+                    <button type="button" data-account-filter="@type" aria-pressed="@(type == "All" ? "true" : "false")"
+                            class="btn btn-sm rounded-pill px-3 fw-semibold account-pill @(type == "All" ? "lagilap-btn-primary" : "")">
+                        @type
+                    </button>
+                }
+            </div>
+        </div>
         <div class="table-responsive">
             <table class="table align-middle mb-0" style="font-size: 14px;">
                 <thead>
                     <tr style="color: var(--lagilap-muted, #574241); border-bottom: 1px solid var(--lagilap-border, #DEC0BE);">
                         <th>Name &amp; Email</th>
-                        <th>Role</th>
+                        <th>Account Type</th>
+                        <th>Stall</th>
+                        <th>Contact Number</th>
                         <th>Account State</th>
                         <th class="text-end">Action</th>
                     </tr>
@@ -189,14 +240,16 @@
                 <tbody>
                     @foreach (var u in Model.Users)
                     {
-                        <tr>
+                        <tr data-account-type="@u.AccountType">
                             <td>
                                 <div class="fw-semibold">@(string.IsNullOrWhiteSpace(u.FullName) ? u.Email : u.FullName)</div>
                                 <div class="small" style="color: var(--lagilap-muted, #574241);">@u.Email</div>
                             </td>
                             <td>
-                                <span class="badge rounded-pill" style="background: #F0EEE3; color: #1B1C16;">@u.Role</span>
+                                <span class="badge rounded-pill px-3 py-1" style="@TypeStyle(u.AccountType)">@u.AccountType</span>
                             </td>
+                            <td class="small">@(string.IsNullOrWhiteSpace(u.StallNames) ? "None" : u.StallNames)</td>
+                            <td class="small">@(string.IsNullOrWhiteSpace(u.ContactNumber) ? "Not provided" : u.ContactNumber)</td>
                             <td>
                                 <span class="badge rounded-pill"
                                       style="@(u.IsSuspended ? "background:#FFDAD6;color:#410002;" : "background:#D9F5E5;color:#0D3D24;")">
@@ -231,3 +284,39 @@
         </div>
     </section>
 </div>
+
+<style>
+    .account-pill:not(.lagilap-btn-primary) {
+        background: #F6F4E9;
+        border: 1px solid var(--lagilap-border, #DEC0BE);
+        color: var(--lagilap-ink, #1B1C16);
+    }
+</style>
+
+@section Scripts {
+    <script>
+        // Show only the chosen account type in Registered Accounts
+        (function () {
+            const rows = document.querySelectorAll('[data-account-type]');
+            const pills = document.querySelectorAll('.account-pill');
+
+            function showType(type) {
+                rows.forEach(function (row) {
+                    row.hidden = type !== 'All' && row.dataset.accountType !== type;
+                });
+
+                pills.forEach(function (pill) {
+                    const active = pill.dataset.accountFilter === type;
+                    pill.classList.toggle('lagilap-btn-primary', active);
+                    pill.setAttribute('aria-pressed', active);
+                });
+            }
+
+            document.querySelectorAll('[data-account-filter]').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    showType(button.dataset.accountFilter);
+                });
+            });
+        })();
+    </script>
+}
