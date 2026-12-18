@@ -54,6 +54,99 @@ namespace LaGilap.Controllers
             return stall;
         }
 
+        // STALL PICTURE UPLOAD
+        [HttpPost, ValidateAntiForgeryToken]
+        [Authorize(Roles = "Owner")]
+        [RequestSizeLimit(6 * 1024 * 1024)]
+        public async Task<IActionResult> UploadStallImage(IFormFile? stallPicture)
+        {
+            var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(ownerId)) return Challenge();
+
+            var stall = await _context.Stalls
+                .FirstOrDefaultAsync(s => s.OwnerId == ownerId);
+            if (stall == null) return NotFound();
+
+            if (stallPicture == null || stallPicture.Length == 0)
+            {
+                TempData["Error"] = "Please select a picture.";
+                return RedirectToAction(nameof(Index));
+            }
+            if (stallPicture.Length > 5 * 1024 * 1024)
+            {
+                TempData["Error"] = "Picture must not exceed 5 MB.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var extension = Path.GetExtension(stallPicture.FileName).ToLowerInvariant();
+            using var memoryStream = new MemoryStream();
+            await stallPicture.CopyToAsync(memoryStream);
+            var data = memoryStream.ToArray();
+            var contentType = GetStallImageContentType(data, extension);
+            if (contentType == null)
+            {
+                TempData["Error"] = "Please upload a valid JPG, JPEG, PNG, or WEBP picture.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var existingImage = await _context.StallImages
+                .FirstOrDefaultAsync(i => i.StallId == stall.StallId);
+            if (existingImage == null)
+            {
+                _context.StallImages.Add(new StallImage
+                {
+                    StallId = stall.StallId,
+                    Data = data,
+                    ContentType = contentType
+                });
+            }
+            else
+            {
+                existingImage.Data = data;
+                existingImage.ContentType = contentType;
+            }
+            await _context.SaveChangesAsync();
+            TempData["StatusMessage"] = "Stall picture saved successfully!";
+            return RedirectToAction(nameof(Index));
+        }
+
+        private static string? GetStallImageContentType(byte[] data, string extension)
+        {
+            if ((extension == ".jpg" || extension == ".jpeg") && data.Length >= 3
+                && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF)
+                return "image/jpeg";
+
+            if (extension == ".png" && data.Length >= 8
+                && data.AsSpan(0, 8).SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }))
+                return "image/png";
+
+            if (extension == ".webp" && data.Length >= 12
+                && data[0] == 0x52 && data[1] == 0x49 && data[2] == 0x46 && data[3] == 0x46
+                && data[8] == 0x57 && data[9] == 0x45 && data[10] == 0x42 && data[11] == 0x50)
+                return "image/webp";
+
+            return null;
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        [Authorize(Roles = "Owner")]
+        public async Task<IActionResult> RemoveStallImage()
+        {
+            var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(ownerId)) return Challenge();
+
+            var stall = await _context.Stalls.FirstOrDefaultAsync(s => s.OwnerId == ownerId);
+            if (stall == null) return NotFound();
+            var image = await _context.StallImages.FirstOrDefaultAsync(i => i.StallId == stall.StallId);
+            if (image != null)
+            {
+                _context.StallImages.Remove(image);
+                await _context.SaveChangesAsync();
+            }
+            TempData["StatusMessage"] = "Stall picture removed successfully!";
+            return RedirectToAction(nameof(Index));
+        }
+
         // Mask the reviewer's name when anonymous mode is selected.
 
         private static string MaskName(string fullName)
