@@ -19,141 +19,108 @@ namespace LaGilap.Controllers
             _context = context;
         }
 
+        private async Task<bool> CanManageLatagAsync()
+        {
+            if (!User.IsInRole("Owner")) return false;
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId)) return false;
+
+            var ownsLatag = await _context.Stalls.AsNoTracking()
+                .AnyAsync(s => s.OwnerId == userId && s.IsStudentLatag && s.IsActive);
+            if (!ownsLatag) return false;
+
+            var verification = await _context.StudentVerifications.AsNoTracking()
+                .Where(v => v.UserId == userId)
+                .OrderByDescending(v => v.SubmittedAt)
+                .ThenByDescending(v => v.VerificationId)
+                .FirstOrDefaultAsync();
+
+            return verification?.Status == VerificationStatus.Approved;
+        }
+
         [AllowAnonymous]
         public async Task<IActionResult> Index()
         {
+            ViewBag.CanPostLatag = await CanManageLatagAsync();
             var now = DateTime.UtcNow;
 
-            var activeLatags = await _context.Latags
+            var items = await _context.Latags.AsNoTracking()
                 .Include(l => l.Stall)
                 .Include(l => l.PostedBy)
-                .Where(l => l.ExpiresAt == null || l.ExpiresAt > now)
+                .Include(l => l.Product)
+                .Where(l => l.Stall != null && l.Stall.IsActive &&
+                    l.Stall.IsStudentLatag && l.PostedById == l.Stall.OwnerId &&
+                    l.Product != null && l.Product.IsAvailable &&
+                    l.Product.StallId == l.StallId &&
+                    (l.ExpiresAt == null || l.ExpiresAt > now))
                 .OrderByDescending(l => l.CreatedAt)
                 .ToListAsync();
 
-            return View("Latag", activeLatags);
+            ViewBag.StallImageIds = await _context.StallImages.AsNoTracking()
+                .Select(i => i.StallId).ToListAsync();
+
+            return View("Latag", items);
         }
 
         [AllowAnonymous]
-        public async Task<IActionResult> Latag()
-        {
-            return await Index();
-        }
+        public Task<IActionResult> Latag() => Index();
 
-        [Authorize]
+        [Authorize(Roles = "Owner")]
         [HttpGet]
-        public IActionResult Create()
-        {
-            return View(new Latag
-            {
-                ExpiresAt = DateTime.UtcNow.AddHours(6)
-            });
-        }
-
-        [Authorize]
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(Latag model)
-        {
-            if (string.IsNullOrWhiteSpace(model.Title))
-            {
-                ModelState.AddModelError(nameof(model.Title), "Title is required.");
-            }
-
-            if (model.ExpiresAt.HasValue)
-            {
-                var expiryUtc = model.ExpiresAt.Value.Kind == DateTimeKind.Unspecified
-                    ? DateTime.SpecifyKind(model.ExpiresAt.Value, DateTimeKind.Local).ToUniversalTime()
-                    : model.ExpiresAt.Value.ToUniversalTime();
-
-                if (expiryUtc <= DateTime.UtcNow)
-                {
-                    ModelState.AddModelError(nameof(model.ExpiresAt), "Expiry time must be in the future.");
-                }
-                else
-                {
-                    model.ExpiresAt = expiryUtc;
-                }
-            }
-            else
-            {
-                model.ExpiresAt = DateTime.UtcNow.AddHours(6);
-            }
-
-            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrEmpty(userId))
-            {
-                return Challenge();
-            }
-
-            ModelState.Remove("PostedById");
-            ModelState.Remove("PostedBy");
-            ModelState.Remove("Stall");
-            ModelState.Remove("Product");
-            ModelState.Remove("StallId");
-
-            if (!ModelState.IsValid)
-            {
-                return View("Dashboard", model);
-            }
-
-            // Gumamit ng existing stall kung meron; kung wala, tingnan kung nullable na ang StallId
-            var defaultStallId = await _context.Stalls
-                .OrderBy(s => s.StallId)
-                .Select(s => (int?)s.StallId)
-                .FirstOrDefaultAsync();
-
-            if (defaultStallId.HasValue)
-            {
-                model.StallId = defaultStallId.Value;
-            }
-
-            model.PostedById = userId;
-            model.CreatedAt = DateTime.UtcNow;
-
-            _context.Latags.Add(model);
-            await _context.SaveChangesAsync();
-
-            return RedirectToAction(nameof(Index));
-        }
-
-        [Authorize]
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Delete(int id)
-        {
-            var latag = await _context.Latags.FindAsync(id);
-            if (latag == null)
-            {
-                return NotFound();
-            }
-
-            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (latag.PostedById != userId && !User.IsInRole("Admin"))
-            {
-                return Forbid();
-            }
-
-            _context.Latags.Remove(latag);
-            await _context.SaveChangesAsync();
-
-            return RedirectToAction(nameof(Index));
-        }
-
-        [Authorize]
         public async Task<IActionResult> Dashboard()
         {
-            var now = DateTime.UtcNow;
-
-            var activeLatags = await _context.Latags
-                .Include(l => l.Stall)
-                .Include(l => l.PostedBy)
-                .Where(l => l.ExpiresAt == null || l.ExpiresAt > now)
-                .OrderByDescending(l => l.CreatedAt)
-                .ToListAsync();
-
-            return View(activeLatags);
+            if (!await CanManageLatagAsync()) return Forbid();
+            return RedirectToAction("Index", "Owner");
         }
+
+        [Authorize(Roles = "Owner")]
+        [HttpGet]
+        public async Task<IActionResult> Create()
+        {
+            if (!await CanManageLatagAsync()) return Forbid();
+            return RedirectToAction("Index", "Owner");
+        }
+
+        // Legacy form: use the unified dashboard instead of creating
+        // a separate post without an orderable Product record.
+        [Authorize(Roles = "Owner")]
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> Create(string? Title)
+        {
+            if (!await CanManageLatagAsync()) return Forbid();
+            TempData["StatusMessage"] = "Use Add Item in your seller dashboard to publish products.";
+            return RedirectToAction("Index", "Owner");
+        }
+
+        [Authorize(Roles = "Owner,Admin")]
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var item = await _context.Latags.Include(l => l.Stall)
+                .FirstOrDefaultAsync(l => l.LatagId == id);
+            if (item == null) return NotFound();
+
+            if (!User.IsInRole("Admin"))
+            {
+                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!await CanManageLatagAsync() || item.PostedById != userId ||
+                    item.Stall?.OwnerId != userId) return Forbid();
+            }
+
+            // Product-backed posts are managed through the product menu.
+            if (item.ProductId.HasValue)
+            {
+                if (User.IsInRole("Admin")) return Forbid();
+                TempData["StatusMessage"] = "Manage availability or delete the item in your product menu.";
+                return RedirectToAction("Index", "Owner");
+            }
+
+            _context.Latags.Remove(item);
+            await _context.SaveChangesAsync();
+            return RedirectToAction(nameof(Index));
+        }
+
+        [AllowAnonymous]
         public IActionResult BecomeSeller() => View();
     }
 }

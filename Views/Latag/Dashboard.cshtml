@@ -32,7 +32,7 @@
                                 style="font-size: 12px; letter-spacing: 0.25px;">
                             <span>Stall / Spot Information</span>
                         </button>
-                        <a asp-controller="Map" asp-action="LagoonMap"
+                        <a asp-controller="Map" asp-action="Index"
                            class="btn w-100 d-flex align-items-center gap-2 px-3 py-2 rounded-pill border-0 text-start fw-semibold text-decoration-none latag-dash-nav"
                            style="font-size: 12px; letter-spacing: 0.25px;">
                             <span>Lagoon Map Pin</span>
@@ -45,11 +45,10 @@
                     </nav>
                 </div>
 
-                <a asp-controller="Home" asp-action="Index"
-                   class="btn w-100 px-3 py-2 rounded-pill border-0 text-start fw-semibold text-decoration-none latag-logout-link mt-4"
-                   style="font-size: 14px; letter-spacing: 0.25px;">
-                    Log Out
-                </a>
+                <form asp-controller="Account" asp-action="Logout" method="post" class="mt-4">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn w-100 px-3 py-2 rounded-pill border-0 text-start fw-semibold latag-logout-link">Log Out</button>
+                </form>
             </div>
         </aside>
 
@@ -72,6 +71,11 @@
                     + Add Item to Sell
                 </button>
             </header>
+
+            @if (TempData["Success"] != null)
+            {
+                <div class="alert alert-success rounded-3 mb-0">@TempData["Success"]</div>
+            }
 
             <!-- 2. 3-Column KPI Stat Cards -->
             <section class="row g-3" aria-label="Order Metrics">
@@ -157,7 +161,7 @@
                                    style="color: var(--lagilap-ink, #1B1C16); font-size: 12px; letter-spacing: 0.25px;">
                                 Product Name
                             </label>
-                            <input id="Title" name="Title" type="text"
+                            <input id="Title" name="Title" type="text" maxlength="100"
                                    placeholder="e.g., Mango Graham Balls (6 pcs)"
                                    class="form-control rounded-3 px-3 py-2"
                                    style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE); font-size: 14px;"
@@ -168,7 +172,7 @@
                                    style="color: var(--lagilap-ink, #1B1C16); font-size: 12px; letter-spacing: 0.25px;">
                                 Category / Lagoon Spot
                             </label>
-                            <input id="Description" name="Description" type="text"
+                            <input id="Description" name="Description" type="text" maxlength="500"
                                    placeholder="Snacks &middot; Near Lagoon Bridge"
                                    class="form-control rounded-3 px-3 py-2"
                                    style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE); font-size: 14px;"
@@ -192,7 +196,7 @@
                         <div class="col-md-4">
                             <label for="ExpiresAt" class="form-label fw-semibold mb-1"
                                    style="color: var(--lagilap-ink, #1B1C16); font-size: 12px; letter-spacing: 0.25px;">
-                                Available Until
+                                Available Until (Philippine Time)
                             </label>
                             <input id="ExpiresAt" name="ExpiresAt" type="datetime-local"
                                    class="form-control rounded-3 px-3 py-2"
@@ -202,7 +206,7 @@
                         <div class="col-md-4 d-flex flex-column">
                             <span class="form-label fw-semibold mb-1"
                                   style="color: var(--lagilap-ink, #1B1C16); font-size: 12px; letter-spacing: 0.25px;">
-                                Product Picture
+                                Product Picture (preview only)
                             </span>
                             <div class="d-flex align-items-center gap-2">
                                 <label for="latag-photo-file"
@@ -325,6 +329,10 @@
                                                       style="background: #D9F5E5; color: #0D3D24; font-size: 11px; letter-spacing: 0.3px;">
                                                     Available
                                                 </span>
+                                                @if (item.ExpiresAt.HasValue)
+                                                {
+                                                    <div class="small mt-1">Until @item.ExpiresAt.Value.AddHours(8).ToString("MMM dd, h:mm tt")</div>
+                                                }
                                             </td>
                                             <td class="px-3 py-3 text-end text-nowrap">
                                                 <form asp-controller="Latag" asp-action="Delete" asp-route-id="@item.LatagId" method="post" class="d-inline m-0">

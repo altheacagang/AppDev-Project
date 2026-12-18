@@ -8,6 +8,7 @@
     ViewData["Title"] = (isLatag ? "Student Latag Portal" : "Stall Owner Portal") + " — LAGILAP";
 
     var products = ViewBag.Products as List<Product> ?? new List<Product>();
+    var productImageIds = ViewBag.ProductImageIds as List<int> ?? new List<int>();
     var activeOrders = ViewBag.ActiveOrders as List<Order> ?? new List<Order>();
     var finishedOrders = ViewBag.FinishedOrders as List<Order> ?? new List<Order>();
     var reviews = ViewBag.StudentReviews as List<Review> ?? new List<Review>();
@@ -410,7 +411,7 @@
 
                 <nav class="portal-nav">
                     <button type="button" class="portal-nav-link active" data-tab="orders-menu">
-                        <span>Orders &amp; Menu</span>
+                        <span>@(isLatag ? "Orders & Products" : "Orders & Menu")</span>
                     </button>
                     <button type="button" class="portal-nav-link" data-tab="stall-info">
                         <span>@(isLatag ? "Latag Information" : "Stall Information")</span>
@@ -444,10 +445,10 @@
             <!-- TAB 1: Shop Orders & Editable Menu -->
             <div id="tab-orders-menu" class="portal-tab-panel">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
-                    <h1 class="portal-heading">Shop Orders &amp; Menu Management</h1>
-                    <a asp-controller="Stalls" asp-action="Index" class="btn btn-sm rounded-pill px-3 fw-semibold text-decoration-none"
+                    <h1 class="portal-heading">@(isLatag ? "Student Latag Orders & Menu Management" : "Shop Orders & Menu Management")</h1>
+                    <a asp-controller="@(isLatag ? "Latag" : "Stalls")" asp-action="Index" class="btn btn-sm rounded-pill px-3 fw-semibold text-decoration-none"
                        style="background: #FFFDF9; border: 1px solid var(--line); color: var(--maroon);">
-                        View Student Shop &rarr;
+                        @(isLatag ? "View Student Latag" : "View Food Stalls") &rarr;
                     </a>
                 </div>
                 <p class="portal-subtitle">
@@ -458,7 +459,7 @@
                     <!-- Left Card: Incoming Customer Orders -->
                     <section class="panel-card">
                         <div class="card-title-row">
-                            <h2 class="card-heading">Incoming Shop Orders</h2>
+                            <h2 class="card-heading">@(isLatag ? "Incoming Latag Orders" : "Incoming Shop Orders")</h2>
                             <span class="coord-readout">@activeOrders.Count Active @(activeOrders.Count == 1 ? "Order" : "Orders")</span>
                         </div>
 
@@ -560,10 +561,16 @@
                     <!-- Right Card: Editable Shop Menu (Products) -->
                     <section class="panel-card">
                         <div class="card-title-row">
-                            <h2 class="card-heading">Your Shop Menu</h2>
+                            <h2 class="card-heading">@(isLatag ? "Your Latag Products" : "Your Shop Menu")</h2>
                             <button type="button" class="btn-save-maroon py-1 px-3" id="toggleAddMenuFormBtn">+ Add Item</button>
                         </div>
 
+                        @if (isLatag)
+                        {
+                            <p class="small mb-3" style="color: var(--muted);">
+                                Available products appear in the Student Latag marketplace. Edit their price or availability here.
+                            </p>
+                        }
                         <!-- Add New Product Form -->
                         <form asp-controller="Owner" asp-action="CreateMenu" method="post" id="addMenuForm"
                               class="p-3 rounded-3 mb-3 d-none" style="background: #F4F2E6; border: 1px solid var(--line);">
@@ -571,7 +578,7 @@
                             <div class="row g-2 mb-2">
                                 <div class="col-sm-6">
                                     <label class="field-label">Product Name</label>
-                                    <input type="text" name="ProductName" class="lagilap-input" placeholder="e.g., Chicken Sisig w/ Rice" required />
+                                    <input type="text" name="ProductName" class="lagilap-input" placeholder="@(isLatag ? "e.g., Bracelet" : "e.g., Chicken Sisig w/ Rice")" required />
                                 </div>
                                 <div class="col-sm-3">
                                     <label class="field-label">Price (&#8369;)</label>
@@ -599,7 +606,7 @@
                             <table class="table align-middle mb-0" style="font-size: 13px;">
                                 <thead>
                                     <tr style="color: var(--muted); border-bottom: 1px solid var(--line);">
-                                        <th>Menu Item</th>
+                                        <th>@(isLatag ? "Product" : "Menu Item")</th>
                                         <th>Price</th>
                                         <th>Availability</th>
                                         <th class="text-end">Actions</th>
@@ -612,6 +619,14 @@
                                         {
                                             <tr>
                                                 <td>
+                                                    @if (productImageIds.Contains(item.ProductId))
+                                                    {
+                                                        <img src="@Url.Action("ProductPicture", "Stalls", new { id = item.ProductId })" alt="Photo of @item.ProductName" class="rounded mb-2" style="width:80px;height:80px;object-fit:cover;" />
+                                                    }
+                                                    else
+                                                    {
+                                                        <div class="small text-muted mb-2">No product picture</div>
+                                                    }
                                                     <div class="fw-semibold">@item.ProductName</div>
                                                     @if (!string.IsNullOrWhiteSpace(item.Description))
                                                     {
@@ -640,6 +655,21 @@
                                                         <input type="hidden" name="id" value="@item.ProductId" />
                                                         <button type="submit" class="btn btn-sm btn-link text-decoration-none p-0" style="color: var(--muted);">Delete</button>
                                                     </form>
+                                                    <form asp-controller="Owner" asp-action="UploadProductImage" method="post" enctype="multipart/form-data" class="mt-2 text-start">
+                                                        @Html.AntiForgeryToken()
+                                                        <input type="hidden" name="productId" value="@item.ProductId" />
+                                                        <label for="product-picture-@item.ProductId" class="small fw-semibold">Product picture</label>
+                                                        <input id="product-picture-@item.ProductId" type="file" name="productPicture" accept="image/jpeg,image/png,image/webp" class="form-control form-control-sm mb-1" required />
+                                                        <button type="submit" class="btn-save-maroon py-1 px-2">@(productImageIds.Contains(item.ProductId) ? "Replace photo" : "Upload photo")</button>
+                                                    </form>
+                                                    @if (productImageIds.Contains(item.ProductId))
+                                                    {
+                                                        <form asp-controller="Owner" asp-action="RemoveProductImage" method="post" class="mt-1">
+                                                            @Html.AntiForgeryToken()
+                                                            <input type="hidden" name="productId" value="@item.ProductId" />
+                                                            <button type="submit" class="btn btn-sm btn-outline-danger">Remove photo</button>
+                                                        </form>
+                                                    }
                                                 </td>
                                             </tr>
                                         }
@@ -648,7 +678,7 @@
                                     {
                                         <tr>
                                             <td colspan="4" class="text-center py-3" style="color: var(--muted);">
-                                                No menu items yet. Click + Add Item to create one.
+                                                @(isLatag ? "No products yet. Click + Add Item to publish one." : "No menu items yet. Click + Add Item to create one.")
                                             </td>
                                         </tr>
                                     }
@@ -714,7 +744,7 @@
                         @if (User.IsInRole("Owner"))
                         {
                             <div class="mb-4 pb-3 border-bottom">
-                                <h3 class="h6 fw-bold">Stall Picture</h3>
+                                <h3 class="h6 fw-bold">@(isLatag ? "Latag Cover Picture" : "Stall Picture")</h3>
                                 <p class="small text-muted">Your picture will be visible to students and visitors. Upload only a photo you have permission to share.</p>
                                 <div id="stallPicturePlaceholder" class="rounded-3 p-4 text-center mb-2" style="background:#F4F2E6;">No stall picture uploaded</div>
                                 <img id="stallPicturePreview" src="@Url.Action("Picture", "Stalls", new { id = stall.StallId })" alt="Stall picture" class="rounded-3 w-100 mb-2" style="height:200px;object-fit:cover;" hidden />

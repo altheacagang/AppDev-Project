@@ -1,42 +1,40 @@
 ﻿@model IEnumerable<LaGilap.Models.Latag>
-@using System.Security.Claims
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Student Latag Marketplace — LAGILAP";
-    var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var canPostLatag = ViewBag.CanPostLatag is bool allowed && allowed;
 }
 
 <div class="py-3 d-flex flex-column gap-4">
-    <!-- Page Header -->
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-3">
         <div class="d-flex flex-column gap-1">
-            <h1 class="font-display m-0"
-                style="color: var(--lagilap-maroon); font-size: clamp(28px, 3vw, 40px); line-height: 1.2; letter-spacing: -0.5px;">
+            <h1 class="font-display m-0" style="color: var(--lagilap-maroon); font-size: clamp(28px, 3vw, 40px); line-height: 1.2;">
                 Student Latag &mdash; Daily Iskolar Sellers
             </h1>
-            <p class="m-0" style="color: var(--lagilap-muted); font-size: 16px; line-height: 24px;">
-                Affordable homemade snacks, drinks, and meals sold by fellow PUP students around the Lagoon.
+            <p class="m-0" style="color: var(--lagilap-muted); font-size: 16px;">
+                Discover affordable products, snacks, drinks, and meals sold by fellow PUP students around the Lagoon.
             </p>
         </div>
-
-        @if (User.Identity != null && User.Identity.IsAuthenticated)
+        @if (canPostLatag)
         {
             <a asp-controller="Latag" asp-action="Dashboard"
-               class="btn rounded-pill px-4 py-2 fw-semibold text-decoration-none flex-shrink-0"
-               style="background: #FEBF3C; color: #412D00; font-size: 13px; letter-spacing: 0.25px;">
+               class="btn rounded-pill px-4 py-2 fw-semibold"
+               style="background: #FEBF3C; color: #412D00;">
                 + Post Your Latag
             </a>
         }
     </div>
 
-    <!-- Dynamic Card Grid from Database -->
+    @if (TempData["Success"] is string message)
+    {
+        <div class="alert alert-success mb-0">@message</div>
+    }
+
     @if (Model == null || !Model.Any())
     {
         <div class="bg-white rounded-4 p-5 text-center" style="border: 1px solid var(--lagilap-border);">
-            <h2 class="h5 fw-semibold mb-1" style="color: var(--lagilap-ink);">No active latag posts yet</h2>
-            <p class="small mb-0" style="color: var(--lagilap-muted);">
-                Check back later or post your own daily offering!
-            </p>
+            <h2 class="h5 fw-semibold mb-1">No active latag posts yet</h2>
+            <p class="small mb-0 text-muted">Check back later for new Student Latag offerings!</p>
         </div>
     }
     else
@@ -44,62 +42,54 @@
         <section class="row g-4" aria-label="Student Latag Offerings">
             @foreach (var item in Model)
             {
-                var badgeText = item.Title.Length >= 5
-                    ? item.Title.Substring(0, 5).ToUpper()
-                    : item.Title.ToUpper();
-                var posterName = !string.IsNullOrWhiteSpace(item.PostedBy?.FullName)
-                    ? item.PostedBy.FullName
-                    : (item.PostedBy?.UserName ?? "Iskolar Seller");
-
+                var itemTitle = item.Product?.ProductName ?? item.Title;
+                var badgeText = string.IsNullOrWhiteSpace(itemTitle) ? "ITEM" : itemTitle.Substring(0, Math.Min(5, itemTitle.Length)).ToUpperInvariant();
+                var sellerName = item.Stall?.StallName ?? "Iskolar Seller";
+                var posterName = item.PostedBy?.FullName ?? "Iskolar Seller";
+                var price = item.Product?.Price ?? item.Price;
                 <div class="col-lg-6">
-                    <article class="latag-market-card h-100 rounded-4 bg-white p-3 d-flex align-items-center justify-content-between gap-3">
-                        <div class="d-flex align-items-center gap-3 min-w-0">
-                            <div class="latag-thumb rounded-3 flex-shrink-0 d-flex align-items-center justify-content-center fw-semibold"
-                                 style="background: #FFF3D1; color: #7C5800;">
+                    <a asp-controller="Stalls" asp-action="Details" asp-route-id="@item.StallId"
+                       class="latag-card-link d-block h-100 text-decoration-none" aria-label="View @itemTitle from @sellerName">
+                        <article class="latag-market-card h-100 rounded-4 bg-white p-3 d-flex align-items-center gap-3" style="border: 1px solid var(--lagilap-border);">
+                            <div class="rounded-3 flex-shrink-0 position-relative overflow-hidden d-flex align-items-center justify-content-center fw-semibold"
+                                 style="width: 96px; height: 96px; background: #FFF3D1; color: #7C5800;">
                                 @badgeText
+                                @if (item.ProductId.HasValue)
+                                {
+                                    <img src="@Url.Action("ProductPicture", "Stalls", new { id = item.ProductId.Value })"
+                                         alt="Photo of @itemTitle" loading="lazy"
+                                         class="position-absolute top-0 start-0 w-100 h-100"
+                                         style="object-fit: cover;"
+                                         onerror="this.hidden = true; this.style.display = 'none';" />
+                                }
                             </div>
-                            <div class="d-flex flex-column gap-1 min-w-0">
-                                <h2 class="m-0 fw-semibold text-truncate"
-                                    style="color: var(--lagilap-ink); font-size: 18px; line-height: 24px;">
-                                    @item.Title
-                                </h2>
-                                <p class="m-0 text-truncate"
-                                   style="color: var(--lagilap-muted); font-size: 12px; line-height: 16px; letter-spacing: 0.1px;">
-                                    By @posterName @(!string.IsNullOrWhiteSpace(item.Description) ? $"• {item.Description}" : "")
-                                </p>
-                                <div class="d-flex align-items-center gap-2 pt-1">
-                                    @if (item.ExpiresAt.HasValue)
-                                    {
-                                        <span class="rounded-pill px-2 py-1 fw-semibold"
-                                              style="background: #FFEED8; color: #412D00; font-size: 11px; line-height: 14px; letter-spacing: 0.3px;">
-                                            Until @item.ExpiresAt.Value.ToLocalTime().ToString("MMM dd, h:mm tt")
-                                        </span>
-                                    }
-                                    <span class="font-mono-code fw-semibold"
-                                          style="color: var(--lagilap-maroon); font-size: 13px; line-height: 18px;">
-                                        ₱@((item.Price ?? 0).ToString("N2"))
-                                    </span>
+                            <div class="flex-grow-1" style="min-width: 0;">
+                                <h2 class="h5 fw-semibold mb-1" style="color: var(--lagilap-ink);">@itemTitle</h2>
+                                <p class="small fw-semibold mb-1" style="color: var(--lagilap-maroon);">@sellerName</p>
+                                <p class="small text-muted mb-1">By @posterName</p>
+                                @if (!string.IsNullOrWhiteSpace(item.Description))
+                                {
+                                    <p class="small text-muted mb-1">@item.Description</p>
+                                }
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <span class="rounded-pill px-2 py-1 small fw-semibold" style="background: #FFF3D1; color: #7C5800;">Student Latag</span>
+                                    <span class="fw-semibold" style="color: var(--lagilap-maroon);">@(price.HasValue ? $"₱{price.Value:N2}" : "Price not listed")</span>
                                 </div>
+                                @if (item.ExpiresAt.HasValue)
+                                {
+                                    <p class="small text-muted mt-1 mb-0">Until @item.ExpiresAt.Value.AddHours(8).ToString("MMM dd, h:mm tt")</p>
+                                }
+                                <span class="d-inline-block small fw-semibold mt-2" style="color: var(--lagilap-maroon);">View Menu &amp; Order &rarr;</span>
                             </div>
-                        </div>
-
-                        <div class="d-flex align-items-center gap-2 flex-shrink-0">
-                            @if (currentUserId != null && (item.PostedById == currentUserId || User.IsInRole("Admin")))
-                            {
-                                <form asp-controller="Latag" asp-action="Delete" asp-route-id="@item.LatagId" method="post" class="m-0">
-                                    @Html.AntiForgeryToken()
-                                    <button type="submit"
-                                            class="btn btn-sm rounded-pill px-3 py-2 fw-semibold"
-                                            style="background: #FFDAD6; color: #410002; font-size: 12px;"
-                                            onclick="return confirm('Delete this latag post?');">
-                                        Delete
-                                    </button>
-                                </form>
-                            }
-                        </div>
-                    </article>
+                        </article>
+                    </a>
                 </div>
             }
         </section>
     }
 </div>
+<style>
+    .latag-card-link .latag-market-card { transition: box-shadow .15s ease, transform .15s ease; }
+    .latag-card-link:hover .latag-market-card { box-shadow: 0 5px 16px rgba(0,0,0,.09); transform: translateY(-2px); }
+    .latag-card-link:focus-visible { outline: 2px solid #74121D; outline-offset: 3px; border-radius: 16px; }
+</style>
