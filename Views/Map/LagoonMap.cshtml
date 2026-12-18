@@ -24,17 +24,16 @@
         var xPct = (int)Math.Clamp(Math.Round(((lng - 121.0090m) / 0.0040m) * 100m), 8m, 92m);
         var yPct = (int)Math.Clamp(Math.Round(((lat - 14.5960m) / 0.0040m) * 100m), 15m, 96m);
 
-        var isLatag = (s.Latags != null && s.Latags.Any()) ||
-                      (!string.IsNullOrWhiteSpace(s.Landmark) && s.Landmark.Contains("Latag", StringComparison.OrdinalIgnoreCase));
+        var isLatag = s.IsStudentLatag;
 
         return new
         {
             slotKey = $"db-{s.StallId}",
             id = s.StallId,
-            stallNumber = isLatag ? (int?)null : s.StallId,
-            code = isLatag ? "SL" : $"{s.StallId:00}",
+            stallNumber = isLatag ? (int?)null : s.StallNumber,
+            code = isLatag ? "SL" : $"{s.StallNumber:00}",
             type = isLatag ? "latag" : "stall",
-            zone = isLatag ? "STUDENT LATAG" : $"LAGOON · STALL #{s.StallId:00}",
+            zone = isLatag ? "STUDENT LATAG" : $"LAGOON · STALL #{s.StallNumber:00}",
             name = s.StallName,
             status = isLatag ? "Student Latag" : "Registered",
             desc = string.IsNullOrWhiteSpace(s.Description) ? "PUP Lagoon seller." : s.Description,
