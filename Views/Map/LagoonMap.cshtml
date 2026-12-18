@@ -50,7 +50,8 @@
 
 <style>
     .lagoon-viewport {
-        height: 520px;
+        width: 100%;
+        height: auto;
         background: #e9e6d8;
         border: 2px solid var(--lagilap-border);
         overflow: hidden;
@@ -272,7 +273,19 @@
             let dragStartX = 0;
             let dragStartY = 0;
 
+            function clampPan() {
+                const viewW = canvas.clientWidth;
+                const viewH = canvas.clientHeight;
+                const maxPanX = Math.max(0, (viewW * scale - viewW) / 2);
+                const maxPanY = Math.max(0, (viewH * scale - viewH) / 2);
+
+                panX = Math.max(-maxPanX, Math.min(maxPanX, panX));
+                panY = Math.max(-maxPanY, Math.min(maxPanY, panY));
+            }
+
             function applyTransform() {
+                scale = Math.max(1, Math.min(3.5, scale));
+                clampPan();
                 stage.style.setProperty('--map-rotate', rotation + 'deg');
                 stage.style.transform = `translate(${panX}px, ${panY}px) scale(${scale}) rotate(${rotation}deg)`;
             }
@@ -424,11 +437,11 @@
             toolbar.addEventListener('click', function(e) { e.stopPropagation(); });
 
             document.getElementById('btn-zoom-in').addEventListener('click', function() {
-                scale = Math.min(3.5, +(scale + 0.25).toFixed(2));
+                scale = +(scale + 0.25).toFixed(2);
                 applyTransform();
             });
             document.getElementById('btn-zoom-out').addEventListener('click', function() {
-                scale = Math.max(0.75, +(scale - 0.25).toFixed(2));
+                scale = +(scale - 0.25).toFixed(2);
                 applyTransform();
             });
             document.getElementById('btn-rot-left').addEventListener('click', function() {
@@ -450,7 +463,7 @@
             canvas.addEventListener('wheel', function(e) {
                 e.preventDefault();
                 const delta = e.deltaY < 0 ? 0.15 : -0.15;
-                scale = Math.max(0.75, Math.min(3.5, +(scale + delta).toFixed(2)));
+                scale = +(scale + delta).toFixed(2);
                 applyTransform();
             }, { passive: false });
 
