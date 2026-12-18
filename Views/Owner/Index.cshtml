@@ -18,7 +18,12 @@
     };
 
     var products = ViewBag.Products as List<Product> ?? new List<Product>();
+    var orders = ViewBag.Orders as List<Order> ?? new List<Order>();
+    var activeCount = orders.Count(o => o.Status != OrderStatus.Completed && o.Status != OrderStatus.Rejected && o.Status != OrderStatus.Cancelled);
+
     var statusMessage = TempData["StatusMessage"] as string;
+    var successMessage = TempData["Success"] as string;
+    var errorMessage = TempData["Error"] as string;
 
     var openText = stall.OpenTime.HasValue ? DateTime.Today.Add(stall.OpenTime.Value).ToString("h:mm tt") : "8:00 AM";
     var closeText = stall.CloseTime.HasValue ? DateTime.Today.Add(stall.CloseTime.Value).ToString("h:mm tt") : "6:00 PM";
@@ -435,9 +440,24 @@
 
         <!-- Main Content -->
         <main class="portal-main">
-            <div id="saveAlert" class="alert alert-success py-2 px-3 small rounded-3 @(string.IsNullOrEmpty(statusMessage) ? "d-none" : "") mb-3">
-                @statusMessage
-            </div>
+            @if (!string.IsNullOrEmpty(statusMessage))
+            {
+                <div class="alert alert-success py-2 px-3 small rounded-3 mb-3">
+                    @statusMessage
+                </div>
+            }
+            @if (!string.IsNullOrEmpty(successMessage))
+            {
+                <div class="alert alert-success py-2 px-3 small rounded-3 mb-3">
+                    @successMessage
+                </div>
+            }
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <div class="alert alert-danger py-2 px-3 small rounded-3 mb-3">
+                    @errorMessage
+                </div>
+            }
 
             <!-- TAB 1: Shop Orders & Editable Menu -->
             <div id="tab-orders-menu" class="portal-tab-panel">
@@ -453,37 +473,84 @@
                 </p>
 
                 <div class="workspace-grid">
-                    <!-- Left Card: Incoming Customer Orders -->
+                    <!-- Left Card: Incoming Customer Orders (Real DB Orders + FR-024) -->
                     <section class="panel-card">
                         <div class="card-title-row">
                             <h2 class="card-heading">Incoming Shop Orders</h2>
-                            <span class="coord-readout">2 Active Orders</span>
+                            <span class="coord-readout">@activeCount Active Order@(activeCount == 1 ? "" : "s")</span>
                         </div>
 
                         <div class="d-flex flex-column gap-3">
-                            <div class="order-ticket">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <span class="fw-bold" style="color: var(--maroon); font-size: 13px;">Order #1042 &middot; Juan Dela Cruz</span>
-                                    <span class="badge rounded-pill" style="background: #FFEED8; color: #7C5800;">Preparing</span>
-                                </div>
-                                <div class="small mb-2">2x Pork Sisig Meal, 1x Iced Gulaman &middot; <strong>&#8369;170.00</strong></div>
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <span class="small" style="color: var(--muted);">Pickup: 12:15 PM (GCash Paid)</span>
-                                    <button type="button" class="btn-save-maroon py-1 px-3 order-status-btn">Mark Ready for Pickup</button>
-                                </div>
-                            </div>
+                            @if (orders.Any())
+                            {
+                                foreach (var order in orders)
+                                {
+                                    var itemSummary = string.Join(", ", order.Items.Select(i => $"{i.Quantity}x {i.Product?.ProductName ?? "Item"}"));
+                                    var studentName = order.Student?.UserName ?? "Student";
+                                    var badgeStyle = order.Status switch
+                                    {
+                                        OrderStatus.ReadyForPickup => "background:#E8F5E9;color:#1B5E20;",
+                                        OrderStatus.Completed => "background:#ECEBE1;color:#574241;",
+                                        OrderStatus.Rejected or OrderStatus.Cancelled => "background:#FFEDEC;color:#74121D;",
+                                        _ => "background:#FFEED8;color:#7C5800;"
+                                    };
 
-                            <div class="order-ticket">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <span class="fw-bold" style="color: var(--maroon); font-size: 13px;">Order #1043 &middot; Maria Santos</span>
-                                    <span class="badge rounded-pill" style="background: #E8F5E9; color: #1B5E20;">Ready for Pickup</span>
+                                    <div class="order-ticket">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <span class="fw-bold" style="color: var(--maroon); font-size: 13px;">
+                                                Order #@order.OrderId &middot; @studentName
+                                            </span>
+                                            <span class="badge rounded-pill" style="@badgeStyle">
+                                                @order.Status
+                                            </span>
+                                        </div>
+
+                                        <div class="small mb-2">
+                                            @itemSummary &middot; <strong>&#8369;@order.TotalAmount.ToString("0.00")</strong>
+                                        </div>
+
+                                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                            <span class="small" style="color: var(--muted);">
+                                                Pickup: @order.PickupTime.ToString("h:mm tt")
+                                                @(order.IsPaid ? " (Paid)" : " (Cash on Pickup)")
+                                            </span>
+
+                                            @if (order.Status == OrderStatus.ReadyForPickup)
+                                            {
+                                                <!-- FR-024: Confirm cash received and mark order completed -->
+                                                <form asp-controller="Owner" asp-action="MarkCompleted" method="post" class="d-flex flex-column align-items-end gap-2 m-0">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="orderId" value="@order.OrderId" />
+                                                    <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
+
+                                                    <div class="form-check m-0">
+                                                        <input class="form-check-input" type="checkbox" name="cashReceived" value="true" id="cash-@order.OrderId" required />
+                                                        <label class="form-check-label small fw-semibold" for="cash-@order.OrderId">
+                                                            Cash received (&#8369;@order.TotalAmount.ToString("0.00"))
+                                                        </label>
+                                                    </div>
+
+                                                    <button type="submit" class="btn-update-gold py-1 px-3">
+                                                        Confirm Cash &amp; Complete Order
+                                                    </button>
+                                                </form>
+                                            }
+                                            else if (order.Status == OrderStatus.Completed)
+                                            {
+                                                <span class="small fw-semibold" style="color: #1B5E20;">
+                                                    Paid &amp; Completed @(order.PaidAt.HasValue ? $"· {order.PaidAt.Value.ToLocalTime():h:mm tt}" : "")
+                                                </span>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                            }
+                            else
+                            {
+                                <div class="order-ticket text-center small" style="color: var(--muted);">
+                                    No incoming orders yet.
                                 </div>
-                                <div class="small mb-2">1x Tofu Sisig Budget Meal &middot; <strong>&#8369;65.00</strong></div>
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <span class="small" style="color: var(--muted);">Pickup: 12:20 PM (Cash on Pickup)</span>
-                                    <button type="button" class="btn-update-gold py-1 px-3 order-status-btn">Complete Pickup</button>
-                                </div>
-                            </div>
+                            }
                         </div>
                     </section>
 
@@ -738,12 +805,12 @@
     </div>
 
     <script>
-        (function() {
+        (function () {
             const navButtons = document.querySelectorAll('.portal-nav-link[data-tab]');
             const tabPanels = document.querySelectorAll('.portal-tab-panel');
 
             navButtons.forEach(btn => {
-                btn.addEventListener('click', function() {
+                btn.addEventListener('click', function () {
                     navButtons.forEach(b => b.classList.remove('active'));
                     btn.classList.add('active');
 
@@ -758,17 +825,17 @@
             const addMenuForm = document.getElementById('addMenuForm');
             const editMenuForm = document.getElementById('editMenuForm');
 
-            document.getElementById('toggleAddMenuFormBtn').addEventListener('click', function() {
+            document.getElementById('toggleAddMenuFormBtn').addEventListener('click', function () {
                 addMenuForm.classList.toggle('d-none');
                 editMenuForm.classList.add('d-none');
             });
 
-            document.getElementById('cancelAddMenuBtn').addEventListener('click', function() {
+            document.getElementById('cancelAddMenuBtn').addEventListener('click', function () {
                 addMenuForm.classList.add('d-none');
             });
 
             document.querySelectorAll('.edit-menu-btn').forEach(btn => {
-                btn.addEventListener('click', function() {
+                btn.addEventListener('click', function () {
                     document.getElementById('EditProductId').value = btn.dataset.id;
                     document.getElementById('EditProductName').value = btn.dataset.name;
                     document.getElementById('EditProductDescription').value = btn.dataset.desc || '';
@@ -779,7 +846,7 @@
                 });
             });
 
-            document.getElementById('cancelEditMenuBtn').addEventListener('click', function() {
+            document.getElementById('cancelEditMenuBtn').addEventListener('click', function () {
                 editMenuForm.classList.add('d-none');
             });
 
@@ -802,31 +869,11 @@
                 lngInput.value = (121.0090 + (clampedX / 100) * 0.0040).toFixed(6);
             }
 
-            sketchMap.addEventListener('click', function(e) {
+            sketchMap.addEventListener('click', function (e) {
                 const rect = sketchMap.getBoundingClientRect();
                 const xPct = ((e.clientX - rect.left) / rect.width) * 100;
                 const yPct = ((e.clientY - rect.top) / rect.height) * 100;
                 setPinPosition(xPct, yPct);
-            });
-
-            document.querySelectorAll('.order-status-btn').forEach(btn => {
-                btn.addEventListener('click', function() {
-                    const card = btn.closest('.order-ticket');
-                    const badge = card.querySelector('.badge');
-                    if (btn.textContent.includes('Ready')) {
-                        badge.textContent = 'Ready for Pickup';
-                        badge.style.background = '#E8F5E9';
-                        badge.style.color = '#1B5E20';
-                        btn.textContent = 'Complete Pickup';
-                        btn.className = 'btn-update-gold py-1 px-3 order-status-btn';
-                    } else {
-                        badge.textContent = 'Completed';
-                        badge.style.background = '#ECEBE1';
-                        badge.style.color = '#574241';
-                        btn.disabled = true;
-                        btn.textContent = 'Picked Up';
-                    }
-                });
             });
         })();
     </script>

@@ -364,3 +364,5 @@ FodyWeavers.xsd
 
 # Uploaded student ID images must never be committed (NFR-002)
 wwwroot/uploads/
+
+App_Data/StudentIds/

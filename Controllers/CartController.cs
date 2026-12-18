@@ -44,7 +44,7 @@ namespace LaGilap.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> Add(int productId, int quantity = 1)
+        public async Task<IActionResult> Add(int productId, int quantity = 1, string? returnUrl = null)
         {
             var studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (string.IsNullOrEmpty(studentId))
@@ -89,7 +89,7 @@ namespace LaGilap.Controllers
             var existingItem = order.Items.FirstOrDefault(i => i.ProductId == product.ProductId);
             if (existingItem != null)
             {
-                existingItem.Quantity += quantity;
+                existingItem.Quantity = Math.Min(existingItem.Quantity + quantity, 100);
                 existingItem.UnitPrice = product.Price;
             }
             else
@@ -98,7 +98,7 @@ namespace LaGilap.Controllers
                 {
                     OrderId = order.OrderId,
                     ProductId = product.ProductId,
-                    Quantity = quantity,
+                    Quantity = Math.Min(quantity, 100),
                     UnitPrice = product.Price
                 });
             }
@@ -113,6 +113,59 @@ namespace LaGilap.Controllers
             await _context.SaveChangesAsync();
 
             TempData["CartMessage"] = $@"Added {quantity}x ""{product.ProductName}"" to your pickup cart.";
+
+            // Stay on the menu so the student can keep browsing
+            if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+            {
+                return Redirect(returnUrl);
+            }
+
+            return RedirectToAction("Details", "Stalls", new { id = product.StallId });
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateQuantity(int orderItemId, int quantity)
+        {
+            var studentId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+
+            var item = await _context.OrderItems
+                .Include(i => i.Order)
+                .FirstOrDefaultAsync(i =>
+                    i.OrderItemId == orderItemId &&
+                    i.Order!.StudentId == studentId &&
+                    i.Order.Status == OrderStatus.Pending);
+
+            if (item != null && item.Order != null)
+            {
+                if (quantity < 1)
+                {
+                    var orderId = item.OrderId;
+                    _context.OrderItems.Remove(item);
+                    await _context.SaveChangesAsync();
+
+                    var remaining = await _context.OrderItems.Where(i => i.OrderId == orderId).ToListAsync();
+                    if (!remaining.Any())
+                    {
+                        _context.Orders.Remove(item.Order);
+                    }
+                    else
+                    {
+                        item.Order.TotalAmount = remaining.Sum(i => i.Quantity * i.UnitPrice);
+                    }
+                }
+                else
+                {
+                    item.Quantity = Math.Min(quantity, 100);
+                    await _context.SaveChangesAsync();
+
+                    item.Order.TotalAmount = await _context.OrderItems
+                        .Where(i => i.OrderId == item.OrderId)
+                        .SumAsync(i => i.Quantity * i.UnitPrice);
+                }
+
+                await _context.SaveChangesAsync();
+            }
+
             return RedirectToAction(nameof(Index));
         }
 
