@@ -28,7 +28,9 @@ namespace LaGilap.Controllers
                 .FirstOrDefaultAsync(i =>
                     i.StallId == id &&
                     i.Stall != null &&
-                    i.Stall.IsActive);
+                    i.Stall.IsActive &&
+                    (i.Stall.StallNumber.HasValue ||
+                     i.Stall.IsStudentLatag));
 
             if (image == null)
                 return NotFound();
@@ -50,7 +52,9 @@ namespace LaGilap.Controllers
                 .AsNoTracking()
                 .Include(s => s.Products)
                     .ThenInclude(p => p.Category)
-                .Where(s => s.IsActive);
+                .Where(s => s.IsActive &&
+                    (s.StallNumber.HasValue ||
+                     s.IsStudentLatag));
 
             if (!string.IsNullOrWhiteSpace(search))
             {
@@ -60,14 +64,12 @@ namespace LaGilap.Controllers
 
             ViewData["Search"] = search;
 
-            // Sort using actual assigned stall numbers
             var stalls = await query
                 .OrderBy(s => s.IsStudentLatag)
                 .ThenBy(s => s.StallNumber ?? int.MaxValue)
                 .ThenBy(s => s.StallId)
                 .ToListAsync();
 
-            // Identify stalls with uploaded pictures
             ViewBag.StallImageIds = await _context.StallImages
                 .AsNoTracking()
                 .Select(i => i.StallId)
@@ -103,12 +105,13 @@ namespace LaGilap.Controllers
                 .Include(s => s.Reviews)
                 .FirstOrDefaultAsync(s =>
                     s.StallId == id.Value &&
-                    s.IsActive);
+                    s.IsActive &&
+                    (s.StallNumber.HasValue ||
+                     s.IsStudentLatag));
 
             if (stall == null)
                 return RedirectToAction(nameof(Index));
 
-            // Check if the stall has an uploaded picture
             ViewBag.HasStallImage = await _context.StallImages
                 .AsNoTracking()
                 .AnyAsync(i => i.StallId == stall.StallId);
@@ -145,7 +148,6 @@ namespace LaGilap.Controllers
             }
 
             // FR-012 and FR-013: Reviews and Ratings
-
             var reviewNames = await _context.Reviews
                 .AsNoTracking()
                 .Where(r => r.StallId == stall.StallId)
@@ -172,15 +174,12 @@ namespace LaGilap.Controllers
                         : name.ToUpperInvariant();
                 });
 
-            // Calculate average rating
             var averageRating = stall.Reviews.Any()
                 ? stall.Reviews.Average(r => r.Rating)
                 : 0.0;
 
-            // Count all reviews
             var totalReviews = stall.Reviews.Count();
 
-            // Count ratings from 1 to 5 stars
             var ratingBreakdown = Enumerable.Range(1, 5)
                 .ToDictionary(
                     rating => rating,
