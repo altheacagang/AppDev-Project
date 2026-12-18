@@ -1,4 +1,3 @@
-﻿
 @model LaGilap.Models.Stall
 
 @{
@@ -21,6 +20,8 @@
         User.Identity?.IsAuthenticated == true;
 
     bool isStudent = User.IsInRole("Student");
+
+    var cartMessage = TempData["CartMessage"] as string;
 }
 
 <div class="py-4 d-flex flex-column gap-4">
@@ -39,6 +40,16 @@
         </a>
 
     </div>
+
+    @if (!string.IsNullOrEmpty(cartMessage))
+    {
+        <div class="alert alert-success rounded-3 py-2 px-3 small m-0 d-flex align-items-center justify-content-between">
+            <span>@cartMessage</span>
+            <a asp-controller="Cart" asp-action="Index" class="fw-bold text-decoration-none ms-3" style="color: #0D3D24;">
+                View Cart &rarr;
+            </a>
+        </div>
+    }
 
     <!-- Stall Header -->
 
@@ -276,25 +287,14 @@
                                 }
                                 else if (canOrder)
                                 {
-                                    <form asp-controller="Cart"
-                                          asp-action="Add"
-                                          method="post"
-                                          class="m-0">
+                                    <button type="button"
+                                            class="btn btn-sm lagilap-btn-primary rounded-pill px-3 fw-semibold"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#productModal-@item.ProductId">
 
-                                        @Html.AntiForgeryToken()
+                                        + Add
 
-                                        <input type="hidden"
-                                               name="productId"
-                                               value="@item.ProductId" />
-
-                                        <button type="submit"
-                                                class="btn btn-sm lagilap-btn-primary rounded-pill px-3 fw-semibold">
-
-                                            + Add to Cart
-
-                                        </button>
-
-                                    </form>
+                                    </button>
                                 }
                                 else
                                 {
@@ -315,6 +315,59 @@
                 }
 
             </div>
+
+            @if (canOrder)
+            {
+                foreach (var item in products.Where(p => p.IsAvailable))
+                {
+                    <!-- Choose a quantity before adding to the cart -->
+                    <div class="modal fade" id="productModal-@item.ProductId" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered">
+                            <div class="modal-content rounded-4 border-0 shadow" style="overflow: hidden;">
+                                <div class="modal-header border-0 pb-1 px-4 pt-4">
+                                    <div>
+                                        <span class="small fw-semibold text-uppercase text-muted">@Model.StallName</span>
+                                        <h5 class="modal-title fw-bold m-0" style="color: #74121D;">@item.ProductName</h5>
+                                    </div>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+
+                                <form asp-controller="Cart" asp-action="Add" method="post" class="m-0">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="productId" value="@item.ProductId" />
+                                    <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+
+                                    <div class="modal-body px-4 py-3">
+                                        <p class="small mb-3 text-muted">
+                                            @(string.IsNullOrWhiteSpace(item.Description)
+                                                ? $"Freshly prepared for pickup at {Model.StallName}."
+                                                : item.Description)
+                                        </p>
+
+                                        <div class="d-flex align-items-center justify-content-between pt-3" style="border-top: 1px solid #DEC0BE;">
+                                            <span class="fw-bold fs-5" style="color: #74121D;">&#8369;@item.Price.ToString("0.00")</span>
+
+                                            <div class="input-group input-group-sm" style="width: 130px;">
+                                                <button type="button" class="btn btn-outline-secondary fw-bold" aria-label="Less"
+                                                        onclick="adjustModalQty(@item.ProductId, -1)">&minus;</button>
+                                                <input type="number" id="qty-@item.ProductId" name="quantity" value="1" min="1" max="100"
+                                                       class="form-control text-center fw-semibold" aria-label="Quantity" />
+                                                <button type="button" class="btn btn-outline-secondary fw-bold" aria-label="More"
+                                                        onclick="adjustModalQty(@item.ProductId, 1)">+</button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="modal-footer border-0 px-4 pb-4 pt-1">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+                                        <button type="submit" class="btn lagilap-btn-primary rounded-pill px-4 fw-semibold flex-grow-1">Add to Cart</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                }
+            }
         }
         else
         {
@@ -329,3 +382,12 @@
     </section>
 
 </div>
+
+<script>
+    function adjustModalQty(productId, delta) {
+        const input = document.getElementById('qty-' + productId);
+        if (!input) return;
+        const current = parseInt(input.value) || 1;
+        input.value = Math.max(1, Math.min(100, current + delta));
+    }
+</script>
