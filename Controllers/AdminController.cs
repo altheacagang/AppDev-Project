@@ -36,6 +36,7 @@ namespace LaGilap.Controllers
             public string AccountType { get; set; } = string.Empty;
             public string? ContactNumber { get; set; }
             public string? StallNames { get; set; }
+            public int OrderCount { get; set; }
             public bool IsSuspended { get; set; }
             public DateTimeOffset? LockoutEnd { get; set; }
         }
@@ -133,6 +134,17 @@ namespace LaGilap.Controllers
                 .Select(s => new { s.OwnerId, s.StallName })
                 .ToListAsync();
 
+            // Checked-out orders (Pending means still in the cart)
+            var orders = await _context.Orders
+                .AsNoTracking()
+                .Where(o => o.Status != OrderStatus.Pending)
+                .Select(o => new
+                {
+                    o.StudentId,
+                    OwnerId = o.Stall!.OwnerId
+                })
+                .ToListAsync();
+
             var stallNamesByOwner = stalls
                 .GroupBy(s => s.OwnerId)
                 .ToDictionary(
@@ -159,6 +171,8 @@ namespace LaGilap.Controllers
                     ContactNumber = u.ContactNumber,
                     StallNames =
                         stallNamesByOwner.GetValueOrDefault(u.Id),
+                    OrderCount = orders.Count(o =>
+                        o.StudentId == u.Id || o.OwnerId == u.Id),
                     IsSuspended = isLocked,
                     LockoutEnd = u.LockoutEnd
                 });
@@ -480,6 +494,127 @@ namespace LaGilap.Controllers
 
             TempData["SuccessMessage"] =
                 $"Account {user.Email} has been suspended.";
+
+            return RedirectToAction(
+                nameof(StudentVerifications));
+        }
+
+        // ---------- Delete User ----------
+        // For test accounts. This also deletes the account's orders and
+        // reviews, including orders placed by others at its stall.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteUser(string userId)
+        {
+            var user =
+                await _userManager.FindByIdAsync(userId);
+
+            if (user == null)
+            {
+                TempData["ErrorMessage"] =
+                    "User account not found.";
+
+                return RedirectToAction(
+                    nameof(StudentVerifications));
+            }
+
+            if (await _userManager.IsInRoleAsync(user, "Admin"))
+            {
+                TempData["ErrorMessage"] =
+                    "Admin accounts cannot be deleted.";
+
+                return RedirectToAction(
+                    nameof(StudentVerifications));
+            }
+
+            var stallIds = await _context.Stalls
+                .Where(s => s.OwnerId == userId)
+                .Select(s => s.StallId)
+                .ToListAsync();
+
+            var hasOtherLatags = await _context.Latags.AnyAsync(l =>
+                stallIds.Contains(l.StallId) &&
+                l.PostedById != userId);
+
+            if (hasOtherLatags)
+            {
+                TempData["ErrorMessage"] =
+                    $"Other users have Latag posts linked to the stall of {user.Email}. Delete those posts first, or suspend the account instead.";
+
+                return RedirectToAction(
+                    nameof(StudentVerifications));
+            }
+
+            try
+            {
+                // If one step fails, nothing is deleted
+                await using var transaction =
+                    await _context.Database.BeginTransactionAsync();
+
+                // Reviews must be deleted before their orders
+                await _context.Reviews
+                    .Where(r =>
+                        r.StudentId == userId ||
+                        stallIds.Contains(r.StallId) ||
+                        r.Order!.StudentId == userId ||
+                        stallIds.Contains(r.Order!.StallId))
+                    .ExecuteDeleteAsync();
+
+                // Carts and orders (their items are deleted with them)
+                await _context.Orders
+                    .Where(o =>
+                        o.StudentId == userId ||
+                        stallIds.Contains(o.StallId))
+                    .ExecuteDeleteAsync();
+
+                await _context.Latags
+                    .Where(l => l.PostedById == userId)
+                    .ExecuteDeleteAsync();
+
+                // Menu items and stalls
+                await _context.Products
+                    .Where(p => stallIds.Contains(p.StallId))
+                    .ExecuteDeleteAsync();
+
+                await _context.Stalls
+                    .Where(s => s.OwnerId == userId)
+                    .ExecuteDeleteAsync();
+
+                // Student ID images and verification requests
+                await _context.Set<StudentIdImage>()
+                    .Where(i => i.Verification!.UserId == userId)
+                    .ExecuteDeleteAsync();
+
+                await _context.StudentVerifications
+                    .Where(v => v.UserId == userId)
+                    .ExecuteDeleteAsync();
+
+                var result = await _userManager.DeleteAsync(user);
+
+                if (!result.Succeeded)
+                {
+                    TempData["ErrorMessage"] =
+                        "The account could not be deleted. Please try again.";
+
+                    return RedirectToAction(
+                        nameof(StudentVerifications));
+                }
+
+                await transaction.CommitAsync();
+            }
+            catch (Exception ex) when (
+                ex is DbUpdateException ||
+                ex is System.Data.Common.DbException)
+            {
+                TempData["ErrorMessage"] =
+                    "The account still has linked records and was not deleted. Suspend it instead.";
+
+                return RedirectToAction(
+                    nameof(StudentVerifications));
+            }
+
+            TempData["SuccessMessage"] =
+                $"Account {user.Email} has been deleted.";
 
             return RedirectToAction(
                 nameof(StudentVerifications));

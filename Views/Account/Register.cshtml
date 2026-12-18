@@ -1,4 +1,5 @@
 ﻿@{
+    var occupiedStalls = new HashSet<int>(ViewBag.OccupiedStallNumbers as IEnumerable<int> ?? Array.Empty<int>());
     Layout = "_Layout";
     ViewData["Title"] = "Create Account — LAGILAP";
 }
@@ -207,6 +208,24 @@
                                    class="form-control rounded-3 px-3 py-2"
                                    style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE); font-size: 14px;" />
                         </div>
+                        <div class="col-12 d-none" id="field-stall-number">
+                            <label for="StallNumber" class="form-label fw-semibold mb-1">Select Stall Number</label>
+                            <select id="StallNumber" name="StallNumber" class="form-select rounded-3" style="background: #F6F4E9; border: 1px solid #DEC0BE;" disabled>
+                                <option value="">Choose an available stall</option>
+                                @for (int number = 1; number <= 27; number++)
+                                {
+                                    if (occupiedStalls.Contains(number))
+                                    {
+                                        <option value="@number" disabled>Stall #@(number.ToString("00")) — Occupied</option>
+                                    }
+                                    else
+                                    {
+                                        <option value="@number">Stall #@(number.ToString("00")) — Available</option>
+                                    }
+                                }
+                            </select>
+                            <small class="text-muted">Choose your actual rented stall. One stall number per owner.</small>
+                        </div>
                     </div>
 
                     <!-- Submit Footer Inside <form> -->
@@ -274,6 +293,8 @@
                      const proofInput = document.getElementById('ProofFile');
                 const proofLabel = document.getElementById('proof-file-label');
                 const stallField = document.getElementById('field-stall-name');
+                const stallNumberField = document.getElementById('field-stall-number');
+                const stallNumberInput = document.getElementById('StallNumber');
 
                     proofInput?.addEventListener('change', function () {
                 if (this.files && this.files.length > 0) {
@@ -306,6 +327,11 @@
                                 proofInput.required = cfg.showProofUpload;
                             }
                             stallField.classList.toggle('d-none', !cfg.showStallName);
+                            const physicalOwner = role === 'Owner';
+                            stallNumberField.classList.toggle('d-none', !physicalOwner);
+                            stallNumberInput.disabled = !physicalOwner;
+                            stallNumberInput.required = physicalOwner;
+                            if (!physicalOwner) stallNumberInput.value = '';
                         });
                     });
                 })();

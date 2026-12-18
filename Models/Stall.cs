@@ -1,10 +1,18 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿
+using System.ComponentModel.DataAnnotations;
 
 namespace LaGilap.Models
 {
     public class Stall
     {
         public int StallId { get; set; }
+
+        // Actual Lagoon Stall Number (01-27)
+        [Range(1, 27)]
+        public int? StallNumber { get; set; }
+
+        // Identifies Student Latag sellers
+        public bool IsStudentLatag { get; set; } = false;
 
         [Required]
         public string OwnerId { get; set; } = string.Empty;

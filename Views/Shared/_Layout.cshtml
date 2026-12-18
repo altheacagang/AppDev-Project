@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/LaGilap.styles.css" asp-append-version="true" />
 </head>
-<body class="lagilap-body">
+<body class="lagilap-body d-flex flex-column min-vh-100">
     <header class="bg-white border-bottom sticky-top" style="border-color: var(--lagilap-border) !important;">
         <nav class="navbar navbar-expand-lg container py-2">
             <a class="navbar-brand font-display fs-4 text-decoration-none d-flex align-items-center gap-2"
@@ -56,7 +56,7 @@
         </nav>
     </header>
 
-    <main role="main" class="container py-4">
+    <main role="main" class="container py-4 flex-grow-1">
         @RenderBody()
     </main>
 

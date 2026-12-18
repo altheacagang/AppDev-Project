@@ -60,8 +60,11 @@ namespace LaGilap.Controllers
 
             ViewData["Search"] = search;
 
+            // Sort using actual assigned stall numbers
             var stalls = await query
-                .OrderBy(s => s.StallId)
+                .OrderBy(s => s.IsStudentLatag)
+                .ThenBy(s => s.StallNumber ?? int.MaxValue)
+                .ThenBy(s => s.StallId)
                 .ToListAsync();
 
             // Identify stalls with uploaded pictures

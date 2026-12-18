@@ -76,7 +76,8 @@
                     var productPreview = availableProducts.Any()
                         ? string.Join(", ", availableProducts.Select(p => $"{p.ProductName} (₱{p.Price:0.00})"))
                         : "";
-                    var stallCode = $"#{stall.StallId:00}";
+                    var stallCode = stall.IsStudentLatag ? "SL" : stall.StallNumber.HasValue ? $"#{stall.StallNumber.Value:00}" : "—";
+                    var stallLabel = stall.IsStudentLatag ? "Student Latag" : stall.StallNumber.HasValue ? $"Stall {stallCode}" : "Not assigned";
                     var isMyStall = !string.IsNullOrEmpty(currentUserId) && stall.OwnerId == currentUserId;
 
                     <article data-has-menu="@(availableProducts.Any() ? "true" : "false")"
@@ -104,8 +105,12 @@
                                     </h2>
                                     <span class="rounded-pill px-2 py-0 font-mono-code"
                                           style="background: #F0EEE3; color: var(--lagilap-muted, #574241); font-size: 12px;">
-                                        @(string.IsNullOrWhiteSpace(stall.Landmark) ? $"Stall {stallCode}" : stall.Landmark)
+                                        @stallLabel
                                     </span>
+                                    @if (!string.IsNullOrWhiteSpace(stall.Landmark))
+                                    {
+                                        <span class="small" style="color: var(--lagilap-muted, #574241);">@stall.Landmark</span>
+                                    }
                                     @if (isMyStall)
                                     {
                                         <span class="rounded-pill px-2 py-0 fw-semibold"
