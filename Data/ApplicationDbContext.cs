@@ -11,6 +11,7 @@ namespace LaGilap.Data
 
         public DbSet<StudentVerification> StudentVerifications => Set<StudentVerification>();
         public DbSet<Stall> Stalls => Set<Stall>();
+        public DbSet<StallImage> StallImages => Set<StallImage>();
         public DbSet<Category> Categories => Set<Category>();
         public DbSet<Product> Products => Set<Product>();
         public DbSet<Latag> Latags => Set<Latag>();
@@ -44,9 +45,32 @@ namespace LaGilap.Data
                 e.Property(s => s.Longitude).HasPrecision(9, 6);
             });
 
-            b.Entity<Category>().HasIndex(c => c.CategoryName).IsUnique();
+            // Stall Picture Configuration
+            b.Entity<StallImage>(e =>
+            {
+                e.HasKey(i => i.StallId);
 
-            b.Entity<Product>().Property(p => p.Price).HasPrecision(10, 2);
+                e.HasOne(i => i.Stall)
+                    .WithOne(s => s.Image)
+                    .HasForeignKey<StallImage>(i => i.StallId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                e.Property(i => i.Data)
+                    .IsRequired()
+                    .HasColumnType("varbinary(max)");
+
+                e.Property(i => i.ContentType)
+                    .IsRequired()
+                    .HasMaxLength(50);
+            });
+
+            b.Entity<Category>()
+                .HasIndex(c => c.CategoryName)
+                .IsUnique();
+
+            b.Entity<Product>()
+                .Property(p => p.Price)
+                .HasPrecision(10, 2);
 
             b.Entity<Latag>(e =>
             {
@@ -65,21 +89,34 @@ namespace LaGilap.Data
             b.Entity<OrderItem>(e =>
             {
                 e.Property(i => i.UnitPrice).HasPrecision(10, 2);
-                e.HasOne(i => i.Order).WithMany(o => o.Items)
-                    .HasForeignKey(i => i.OrderId).OnDelete(DeleteBehavior.Cascade);
+
+                e.HasOne(i => i.Order)
+                    .WithMany(o => o.Items)
+                    .HasForeignKey(i => i.OrderId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
             b.Entity<Review>(e =>
             {
-                e.HasOne(r => r.Student).WithMany().HasForeignKey(r => r.StudentId);
-                e.HasOne(r => r.Order).WithOne(o => o.Review)
+                e.HasOne(r => r.Student)
+                    .WithMany()
+                    .HasForeignKey(r => r.StudentId);
+
+                e.HasOne(r => r.Order)
+                    .WithOne(o => o.Review)
                     .HasForeignKey<Review>(r => r.OrderId);
+
                 e.HasIndex(r => r.OrderId).IsUnique();
-                e.ToTable(t => t.HasCheckConstraint("CK_Review_Rating", "[Rating] BETWEEN 1 AND 5"));
+
+                e.ToTable(t => t.HasCheckConstraint(
+                    "CK_Review_Rating",
+                    "[Rating] BETWEEN 1 AND 5"));
             });
 
             b.Entity<AuditLog>()
-                .HasOne(a => a.Admin).WithMany().HasForeignKey(a => a.AdminId);
+                .HasOne(a => a.Admin)
+                .WithMany()
+                .HasForeignKey(a => a.AdminId);
         }
     }
 }

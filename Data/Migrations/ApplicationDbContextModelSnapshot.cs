@@ -405,6 +405,25 @@ namespace LaGilap.Data.Migrations
                     b.ToTable("Stalls");
                 });
 
+            modelBuilder.Entity("LaGilap.Models.StallImage", b =>
+                {
+                    b.Property<int>("StallId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.HasKey("StallId");
+
+                    b.ToTable("StallImages");
+                });
+
             modelBuilder.Entity("LaGilap.Models.StudentIdImage", b =>
                 {
                     b.Property<int>("VerificationId")
@@ -741,6 +760,17 @@ namespace LaGilap.Data.Migrations
                     b.Navigation("Owner");
                 });
 
+            modelBuilder.Entity("LaGilap.Models.StallImage", b =>
+                {
+                    b.HasOne("LaGilap.Models.Stall", "Stall")
+                        .WithOne("Image")
+                        .HasForeignKey("LaGilap.Models.StallImage", "StallId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Stall");
+                });
+
             modelBuilder.Entity("LaGilap.Models.StudentIdImage", b =>
                 {
                     b.HasOne("LaGilap.Models.StudentVerification", "Verification")
@@ -835,6 +865,8 @@ namespace LaGilap.Data.Migrations
 
             modelBuilder.Entity("LaGilap.Models.Stall", b =>
                 {
+                    b.Navigation("Image");
+
                     b.Navigation("Latags");
 
                     b.Navigation("Products");

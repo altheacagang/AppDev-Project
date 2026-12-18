@@ -713,6 +713,27 @@
                     <section class="panel-card">
                         <h2 class="card-heading mb-3">@(isLatag ? "Latag Profile" : "Stall Profile")</h2>
 
+                        @if (User.IsInRole("Owner"))
+                        {
+                            <div class="mb-4 pb-3 border-bottom">
+                                <h3 class="h6 fw-bold">Stall Picture</h3>
+                                <p class="small text-muted">Your picture will be visible to students and visitors. Upload only a photo you have permission to share.</p>
+                                <div id="stallPicturePlaceholder" class="rounded-3 p-4 text-center mb-2" style="background:#F4F2E6;">No stall picture uploaded</div>
+                                <img id="stallPicturePreview" src="@Url.Action("Picture", "Stalls", new { id = stall.StallId })" alt="Stall picture" class="rounded-3 w-100 mb-2" style="height:200px;object-fit:cover;" hidden />
+                                <form asp-controller="Owner" asp-action="UploadStallImage" method="post" enctype="multipart/form-data" id="stallPictureUploadForm">
+                                    @Html.AntiForgeryToken()
+                                    <label for="stallPicture" class="field-label">Choose or replace picture</label>
+                                    <input type="file" id="stallPicture" name="stallPicture" accept=".jpg,.jpeg,.png,.webp" class="form-control form-control-sm mb-2" required />
+                                    <p class="small text-muted">JPG, JPEG, PNG, WEBP · Maximum 5 MB</p>
+                                    <button type="submit" class="btn-save-maroon">Save Picture</button>
+                                </form>
+                                <form asp-controller="Owner" asp-action="RemoveStallImage" method="post" id="stallPictureRemoveForm" class="mt-2" hidden>
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">Remove Picture</button>
+                                </form>
+                            </div>
+                        }
+
                         <form asp-controller="Owner" asp-action="SaveStallInfo" method="post">
                             @Html.AntiForgeryToken()
 
@@ -861,6 +882,59 @@
                     });
                 });
             });
+
+            // Stall picture preview and return to profile after saving.
+            const picture = document.getElementById('stallPicturePreview');
+            const placeholder = document.getElementById('stallPicturePlaceholder');
+            const picker = document.getElementById('stallPicture');
+            const uploadForm = document.getElementById('stallPictureUploadForm');
+            const removeForm = document.getElementById('stallPictureRemoveForm');
+            if (picture && picker && placeholder && uploadForm && removeForm) {
+                const originalSrc = picture.src;
+                let previewUrl = null;
+                function showPicture() {
+                    picture.hidden = false;
+                    placeholder.hidden = true;
+                    if (!previewUrl) removeForm.hidden = false;
+                }
+                function hidePicture() {
+                    picture.hidden = true;
+                    placeholder.hidden = false;
+                    if (!previewUrl) removeForm.hidden = true;
+                }
+                picture.addEventListener('load', showPicture);
+                picture.addEventListener('error', hidePicture);
+                if (picture.complete) {
+                    if (picture.naturalWidth > 0) showPicture();
+                    else hidePicture();
+                }
+                picker.addEventListener('change', function () {
+                    if (previewUrl) URL.revokeObjectURL(previewUrl);
+                    previewUrl = null;
+                    const file = picker.files[0];
+                    picker.setCustomValidity('');
+                    if (!file) { picture.src = originalSrc; return; }
+                    if (file.size > 5 * 1024 * 1024 || !/\.(jpe?g|png|webp)$/i.test(file.name)) {
+                        picker.setCustomValidity('Choose a JPG, JPEG, PNG or WEBP image up to 5 MB.');
+                        picker.reportValidity();
+                        picture.src = originalSrc;
+                        return;
+                    }
+                    previewUrl = URL.createObjectURL(file);
+                    picture.src = previewUrl;
+                });
+                uploadForm.addEventListener('submit', function () {
+                    sessionStorage.setItem('lagilapPictureTab', '1');
+                });
+                removeForm.addEventListener('submit', function (event) {
+                    if (!confirm('Remove your stall picture?')) { event.preventDefault(); return; }
+                    sessionStorage.setItem('lagilapPictureTab', '1');
+                });
+                if (sessionStorage.getItem('lagilapPictureTab') === '1') {
+                    sessionStorage.removeItem('lagilapPictureTab');
+                    document.querySelector('[data-tab="stall-info"]')?.click();
+                }
+            }
 
             // Add / Edit Product Form Toggles
             const addMenuForm = document.getElementById('addMenuForm');
