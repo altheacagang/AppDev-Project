@@ -1,4 +1,3 @@
-
 using System.Globalization;
 using System.Security.Claims;
 using LaGilap.Data;
@@ -15,6 +14,9 @@ namespace LaGilap.Controllers
     {
         // A student can have at most this many orders in progress
         public const int MaxActiveOrders = 2;
+
+        // Most of one item a student can order at a time
+        public const int MaxQuantity = 100;
 
         private readonly ApplicationDbContext _context;
 
@@ -88,7 +90,7 @@ namespace LaGilap.Controllers
         // Add product to cart
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> Add(
-            int productId, int quantity = 1)
+            int productId, int quantity = 1, string? returnUrl = null)
         {
             if (!await IsVerifiedStudentAsync())
             {
@@ -116,8 +118,7 @@ namespace LaGilap.Controllers
                 return RedirectToAction("Index", "Stalls");
             }
 
-            if (quantity < 1)
-                quantity = 1;
+            quantity = Math.Clamp(quantity, 1, MaxQuantity);
 
             var order = await _context.Orders
                 .Include(o => o.Items)
@@ -149,7 +150,7 @@ namespace LaGilap.Controllers
 
             if (existingItem != null)
             {
-                existingItem.Quantity += quantity;
+                existingItem.Quantity = Math.Min(existingItem.Quantity + quantity, MaxQuantity);
                 existingItem.UnitPrice = product.Price;
             }
             else
@@ -173,6 +174,55 @@ namespace LaGilap.Controllers
 
             TempData["CartMessage"] =
                 $"Added {quantity}x \"{product.ProductName}\" to your pickup cart.";
+
+            // Stay on the menu so the student can keep browsing
+            if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+            {
+                return Redirect(returnUrl);
+            }
+
+            return RedirectToAction("Details", "Stalls", new { id = product.StallId });
+        }
+
+        // Change the quantity of an item still in the cart
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateQuantity(
+            int orderItemId, int quantity)
+        {
+            if (!await IsVerifiedStudentAsync())
+            {
+                return RedirectToAction(
+                    "Verification", "Account");
+            }
+
+            if (quantity < 1)
+            {
+                return await RemoveItem(orderItemId);
+            }
+
+            var studentId =
+                User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? string.Empty;
+
+            var item = await _context.OrderItems
+                .Include(i => i.Order)
+                .FirstOrDefaultAsync(i =>
+                    i.OrderItemId == orderItemId &&
+                    i.Order!.StudentId == studentId &&
+                    i.Order.Status == OrderStatus.Pending);
+
+            if (item != null && item.Order != null)
+            {
+                item.Quantity = Math.Min(quantity, MaxQuantity);
+
+                await _context.SaveChangesAsync();
+
+                item.Order.TotalAmount = await _context.OrderItems
+                    .Where(i => i.OrderId == item.OrderId)
+                    .SumAsync(i => i.Quantity * i.UnitPrice);
+
+                await _context.SaveChangesAsync();
+            }
 
             return RedirectToAction(nameof(Index));
         }

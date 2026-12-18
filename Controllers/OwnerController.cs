@@ -241,10 +241,10 @@ namespace LaGilap.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // FR-024: Order Completion - Stall owner marks an order as collected/paid and completed
+        // FR-024: Order Completion - Stall owner confirms cash received and marks order completed
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> MarkCompleted(int orderId, string? returnUrl = null)
+        public async Task<IActionResult> MarkCompleted(int orderId, bool cashReceived = false, string? returnUrl = null)
         {
             var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
@@ -257,6 +257,12 @@ namespace LaGilap.Controllers
             if (order.Status != OrderStatus.ReadyForPickup)
             {
                 TempData["Error"] = "Only orders that are Ready for Pickup can be marked as paid and completed.";
+                return Redirect(returnUrl ?? Url.Action(nameof(Index))!);
+            }
+
+            if (!cashReceived)
+            {
+                TempData["Error"] = "Please confirm that cash was received before completing the order.";
                 return Redirect(returnUrl ?? Url.Action(nameof(Index))!);
             }
 

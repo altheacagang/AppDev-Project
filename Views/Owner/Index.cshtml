@@ -541,6 +541,7 @@
                                                   onsubmit="return confirm('Confirm that you received the cash payment?');">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="orderId" value="@ord.OrderId" />
+                                                <input type="hidden" name="cashReceived" value="true" />
                                                 <button type="submit" class="btn-update-gold py-1 px-3">Cash Received</button>
                                             </form>
                                         }

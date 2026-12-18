@@ -82,7 +82,18 @@
                                 <tr>
                                     <td class="fw-semibold">@(item.Product?.ProductName ?? $"Product #{item.ProductId}")</td>
                                     <td>&#8369;@item.UnitPrice.ToString("0.00")</td>
-                                    <td>@item.Quantity</td>
+                                    <td>
+                                        <form asp-controller="Cart" asp-action="UpdateQuantity" method="post" class="d-flex align-items-center gap-1 m-0">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="orderItemId" value="@item.OrderItemId" />
+                                            <input type="number" name="quantity" value="@item.Quantity" min="1" max="100"
+                                                   class="form-control form-control-sm text-center rounded-3"
+                                                   style="width: 65px;" aria-label="Quantity" />
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0" style="font-size: 12px;">
+                                                Update
+                                            </button>
+                                        </form>
+                                    </td>
                                     <td class="fw-semibold">&#8369;@((item.Quantity * item.UnitPrice).ToString("0.00"))</td>
                                     <td class="text-end">
                                         <form asp-controller="Cart" asp-action="RemoveItem" method="post" class="d-inline m-0">
