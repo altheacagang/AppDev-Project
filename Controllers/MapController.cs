@@ -1,4 +1,5 @@
 ﻿using LaGilap.Data;
+using LaGilap.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,7 +30,9 @@ namespace LaGilap.Controllers
             return View("LagoonMap", stalls);
         }
 
+        // Current pins, used by the seller map to stay updated
         [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> LivePins()
         {
             var stalls = await _context.Stalls
@@ -41,28 +44,20 @@ namespace LaGilap.Controllers
                 .ThenBy(s => s.StallId)
                 .ToListAsync();
 
-            var pins = stalls.Select(s =>
-            {
-                var lat = s.Latitude ?? 14.5973m;
-                var lng = s.Longitude ?? 121.0101m;
-
-                var isLatag = s.IsStudentLatag;
-
-                return new
+            // Sellers who have not pinned a location yet are left out
+            var pins = stalls
+                .Where(s => !s.IsStudentLatag || LagoonPins.IsPinned(s))
+                .Select(s => new
                 {
                     id = s.StallId,
                     stallNumber = s.StallNumber,
-                    code = isLatag ? "SL" : $"{s.StallNumber:00}",
-                    type = isLatag ? "latag" : "stall",
+                    code = s.IsStudentLatag ? "SL" : $"{s.StallNumber:00}",
+                    type = s.IsStudentLatag ? "latag" : "stall",
                     name = s.StallName,
-                    x = isLatag
-                        ? (int?)Math.Clamp(Math.Round(((lng - 121.0090m) / 0.0040m) * 100m), 8m, 92m)
-                        : null,
-                    y = isLatag
-                        ? (int?)Math.Clamp(Math.Round(((lat - 14.5960m) / 0.0040m) * 100m), 15m, 96m)
-                        : null
-                };
-            }).ToList();
+                    x = s.IsStudentLatag ? (int?)LagoonPins.X(s) : null,
+                    y = s.IsStudentLatag ? (int?)LagoonPins.Y(s) : null
+                })
+                .ToList();
 
             return Json(pins);
         }

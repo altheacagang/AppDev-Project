@@ -4,6 +4,7 @@
     var stall = ViewBag.Stall as Stall ?? new Stall();
     var isLatag = stall.IsStudentLatag;
     var hasFixedStall = stall.StallNumber.HasValue;
+    var isPinned = LaGilap.Services.LagoonPins.IsPinned(stall);
     var stallCode = isLatag ? "SL" : hasFixedStall ? $"#{stall.StallNumber:00}" : "Not assigned";
     ViewData["Title"] = (isLatag ? "Student Latag Portal" : "Stall Owner Portal") + " — LAGILAP";
 
@@ -293,83 +294,140 @@
             margin: 0 0 14px;
         }
 
-        .lagoon-sketch-box {
+        .pin-map {
             position: relative;
             width: 100%;
-            height: 235px;
+            aspect-ratio: 1167 / 949;
             border-radius: 12px;
-            border: 1px dashed #C7B8B6;
-            background: #F8F7F0;
+            border: 1px solid var(--line);
+            background: #E9E6D8;
             overflow: hidden;
             cursor: crosshair;
-            margin-bottom: 16px;
+            touch-action: none;
+            user-select: none;
+            margin-bottom: 10px;
         }
 
-        .lagoon-path-svg {
+        .pin-map.is-dragging {
+            cursor: grabbing;
+        }
+
+        .pin-map-stage {
             position: absolute;
             inset: 0;
+            transform-origin: center center;
+        }
+
+        .pin-map-stage img {
+            display: block;
             width: 100%;
             height: 100%;
             pointer-events: none;
         }
 
-        .lagoon-pond {
+        .map-pin {
             position: absolute;
-            left: 55%;
-            top: 52%;
-            transform: translate(-50%, -50%);
-            width: 112px;
-            height: 68px;
+            width: 18px;
+            height: 18px;
             border-radius: 50%;
-            background: var(--pond-bg);
-            border: 1.5px dashed var(--pond-line);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 9px;
-            font-weight: 700;
-            letter-spacing: 0.4px;
-            color: #286B85;
-            pointer-events: none;
-        }
-
-        .stall-pin-wrapper {
-            position: absolute;
-            left: 28%;
-            top: 32%;
-            transform: translate(-50%, -85%);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            pointer-events: none;
-        }
-
-        .stall-pin-tag {
-            background: #FFFDF9;
-            border: 1px solid #D9C3C1;
-            border-radius: 999px;
-            padding: 2px 9px;
-            font-size: 10px;
-            font-weight: 700;
-            color: var(--ink);
-            margin-bottom: 4px;
-            white-space: nowrap;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
-        }
-
-        .stall-pin-circle {
-            width: 30px;
-            height: 30px;
-            border-radius: 50%;
+            border: 1.5px solid #fff;
             background: var(--maroon);
-            border: 3px solid var(--gold);
             color: #fff;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 12px;
+            font-size: 8px;
             font-weight: 700;
-            box-shadow: 0 3px 8px rgba(107, 15, 26, 0.25);
+            line-height: 1;
+            cursor: not-allowed;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+            /* Pins grow more slowly than the map, so they separate when zoomed */
+            transform: translate(-50%, -50%) rotate(calc(-1 * var(--map-rotate, 0deg))) scale(var(--pin-scale, 1));
+        }
+
+        .map-pin.is-latag {
+            background: var(--gold);
+            color: #412D00;
+            z-index: 2;
+        }
+
+        .map-pin.is-na {
+            background: #9E9589;
+            cursor: inherit;
+        }
+
+        .map-pin.is-mine {
+            width: 26px;
+            height: 26px;
+            z-index: 3;
+            font-size: 10px;
+            background: #0D3D24;
+            border: 3px solid var(--gold);
+            color: #fff;
+            pointer-events: none;
+        }
+
+        .map-pin.is-mine::before {
+            content: "Your Latag";
+            position: absolute;
+            bottom: calc(100% + 6px);
+            background: #FFFDF9;
+            color: var(--ink);
+            border: 1px solid #D9C3C1;
+            border-radius: 999px;
+            padding: 3px 9px;
+            white-space: nowrap;
+        }
+
+        .pin-map-tools {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            z-index: 5;
+            display: flex;
+            gap: 2px;
+            padding: 3px 5px;
+            border-radius: 999px;
+            background: rgba(255, 253, 247, 0.95);
+            border: 1px solid var(--line);
+        }
+
+        .pin-map-tools button {
+            width: 30px;
+            height: 30px;
+            border: 0;
+            border-radius: 50%;
+            background: transparent;
+            color: var(--maroon);
+            font-size: 15px;
+            font-weight: 700;
+            line-height: 1;
+        }
+
+        .pin-map-tools button:hover {
+            background: var(--maroon-soft);
+        }
+
+        .pin-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 16px;
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: 10px;
+        }
+
+        .pin-legend i {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+
+        .btn-update-gold:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
         }
 
         .order-ticket {
@@ -802,42 +860,61 @@
                             <p class="map-help">Your physical stall location cannot be changed here.</p>
                             <a asp-controller="Map" asp-action="Index" class="btn btn-outline-secondary rounded-pill">View Lagoon Map</a>
                         }
-                        else
+                        else if (isLatag)
                         {
-                        <div class="card-title-row">
-                            <h2 class="card-heading">Map Pin Location</h2>
-                            <span class="coord-readout" id="coordReadout">X: 28% &middot; Y: 32%</span>
-                        </div>
+                            <div class="card-title-row">
+                                <h2 class="card-heading">Map Pin Location</h2>
+                                <span class="coord-readout" id="coordReadout">Not pinned yet</span>
+                            </div>
 
-                        <p class="map-help">
-                            Click anywhere on the Lagoon sketch map to update your pin position.
-                        </p>
+                            <p class="map-help">
+                                Click a free spot to place your pin, then save. Drag to move the map and scroll to zoom.
+                            </p>
 
-                        <form asp-controller="Owner" asp-action="UpdateMapPin" method="post">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" id="Latitude" name="Latitude" value="@(stall.Latitude ?? 14.5979m)" />
-                            <input type="hidden" id="Longitude" name="Longitude" value="@(stall.Longitude ?? 121.0108m)" />
-
-                            <div class="lagoon-sketch-box" id="lagoonSketchMap" title="Click to place your pin">
-                                <svg class="lagoon-path-svg" viewBox="0 0 400 235" preserveAspectRatio="none">
-                                    <path d="M 55 215 Q 95 110 185 65 T 355 85"
-                                          fill="none" stroke="#CEC4BE" stroke-width="14" stroke-linecap="round" />
-                                    <path d="M 55 215 Q 95 110 185 65 T 355 85"
-                                          fill="none" stroke="#FFFDF9" stroke-width="2" stroke-dasharray="5 5" />
-                                </svg>
-
-                                <div class="lagoon-pond">LAGOON POND</div>
-
-                                <div class="stall-pin-wrapper" id="stallPin">
-                                    <span class="stall-pin-tag">@(isLatag ? "Your Latag" : "Your Stall")</span>
-                                    <span class="stall-pin-circle">&#9906;</span>
+                            <div class="pin-map" id="pinMap"
+                                 data-stall-id="@stall.StallId"
+                                 data-pins-url="@Url.Action("LivePins", "Map")"
+                                 data-min-x="@LaGilap.Services.LagoonPins.MinX"
+                                 data-max-x="@LaGilap.Services.LagoonPins.MaxX"
+                                 data-min-y="@LaGilap.Services.LagoonPins.MinY"
+                                 data-max-y="@LaGilap.Services.LagoonPins.MaxY"
+                                 data-x="@(isPinned ? LaGilap.Services.LagoonPins.X(stall).ToString() : "")"
+                                 data-y="@(isPinned ? LaGilap.Services.LagoonPins.Y(stall).ToString() : "")">
+                                <div class="pin-map-tools" id="pinMapTools">
+                                    <button type="button" data-map="in" title="Zoom in" aria-label="Zoom in">+</button>
+                                    <button type="button" data-map="out" title="Zoom out" aria-label="Zoom out">&minus;</button>
+                                    <button type="button" data-map="left" title="Rotate left" aria-label="Rotate left">&#8634;</button>
+                                    <button type="button" data-map="right" title="Rotate right" aria-label="Rotate right">&#8635;</button>
+                                    <button type="button" data-map="reset" title="Reset view" aria-label="Reset view">&#8962;</button>
+                                </div>
+                                <div class="pin-map-stage" id="pinMapStage">
+                                    <img src="~/images/lagoon-map.png" alt="PUP Lagoon map" draggable="false" />
+                                    <div id="pinMapPins"></div>
                                 </div>
                             </div>
 
-                            <button type="submit" class="btn-update-gold">
-                                Update Map Pin
-                            </button>
-                        </form>
+                            <div class="pin-legend">
+                                <span><i style="background:#0D3D24;"></i>Your Latag</span>
+                                <span><i style="background:var(--gold);"></i>Other Student Latag</span>
+                                <span><i style="background:var(--maroon);"></i>Food stall</span>
+                            </div>
+
+                            <p class="map-help" id="pinMapMessage" role="status"></p>
+
+                            <form asp-controller="Owner" asp-action="UpdateMapPin" method="post" id="pinMapForm">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" id="pinX" name="x" />
+                                <input type="hidden" id="pinY" name="y" />
+                                <button type="submit" class="btn-update-gold" id="pinMapSave" disabled>
+                                    Update Map Pin
+                                </button>
+                            </form>
+                        }
+                        else
+                        {
+                            <h2 class="card-heading mb-3">Map Location</h2>
+                            <p>Your stall will appear on the Lagoon Map once it has an assigned stall number.</p>
+                            <a asp-controller="Map" asp-action="Index" class="btn btn-outline-secondary rounded-pill">View Lagoon Map</a>
                         }
                     </section>
                 </div>
@@ -1003,32 +1080,12 @@
                 editMenuForm.classList.add('d-none');
             });
 
-            // Lagoon Sketch Map Pin Placement
-            const sketchMap = document.getElementById('lagoonSketchMap');
-            const stallPin = document.getElementById('stallPin');
-            const coordReadout = document.getElementById('coordReadout');
-            const latInput = document.getElementById('Latitude');
-            const lngInput = document.getElementById('Longitude');
-
-            function setPinPosition(xPct, yPct) {
-                const clampedX = Math.max(8, Math.min(92, Math.round(xPct)));
-                const clampedY = Math.max(15, Math.min(88, Math.round(yPct)));
-                stallPin.style.left = clampedX + '%';
-                stallPin.style.top = clampedY + '%';
-                coordReadout.textContent = `X: ${clampedX}% · Y: ${clampedY}%`;
-
-                // Map sketch percentage to Lagoon latitude/longitude range
-                latInput.value = (14.5960 + (clampedY / 100) * 0.0040).toFixed(6);
-                lngInput.value = (121.0090 + (clampedX / 100) * 0.0040).toFixed(6);
-            }
-
-            sketchMap?.addEventListener('click', function(e) {
-                const rect = sketchMap.getBoundingClientRect();
-                const xPct = ((e.clientX - rect.left) / rect.width) * 100;
-                const yPct = ((e.clientY - rect.top) / rect.height) * 100;
-                setPinPosition(xPct, yPct);
-            });
         })();
     </script>
+    @if (isLatag)
+    {
+        <script src="~/js/lagoon-slots.js" asp-append-version="true"></script>
+        <script src="~/js/latag-pin-map.js" asp-append-version="true"></script>
+    }
 </body>
 </html>
