@@ -11,11 +11,6 @@ namespace LaGilap.Data.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.RenameColumn(
-                name: "Fullname",
-                table: "AspNetUsers",
-                newName: "FullName");
-
             migrationBuilder.AddColumn<bool>(
                 name: "IsPaid",
                 table: "Orders",
@@ -33,18 +28,8 @@ namespace LaGilap.Data.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropColumn(
-                name: "IsPaid",
-                table: "Orders");
-
-            migrationBuilder.DropColumn(
-                name: "PaidAt",
-                table: "Orders");
-
-            migrationBuilder.RenameColumn(
-                name: "FullName",
-                table: "AspNetUsers",
-                newName: "Fullname");
+            migrationBuilder.DropColumn(name: "IsPaid", table: "Orders");
+            migrationBuilder.DropColumn(name: "PaidAt", table: "Orders");
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿@using LaGilap.Models
+@using LaGilap.Models
 @{
     Layout = null;
     var isLatag = string.Equals(Context.Request.Query["type"], "latag", StringComparison.OrdinalIgnoreCase);
@@ -18,7 +18,11 @@
     };
 
     var products = ViewBag.Products as List<Product> ?? new List<Product>();
-    var statusMessage = TempData["StatusMessage"] as string;
+    var activeOrders = ViewBag.ActiveOrders as List<Order> ?? new List<Order>();
+    var finishedOrders = ViewBag.FinishedOrders as List<Order> ?? new List<Order>();
+    var now = LaGilap.Services.PickupSlots.ManilaNow();
+    var statusMessage = TempData["StatusMessage"] as string ?? TempData["Success"] as string;
+    var errorMessage = TempData["Error"] as string;
 
     var openText = stall.OpenTime.HasValue ? DateTime.Today.Add(stall.OpenTime.Value).ToString("h:mm tt") : "8:00 AM";
     var closeText = stall.CloseTime.HasValue ? DateTime.Today.Add(stall.CloseTime.Value).ToString("h:mm tt") : "6:00 PM";
@@ -438,6 +442,10 @@
             <div id="saveAlert" class="alert alert-success py-2 px-3 small rounded-3 @(string.IsNullOrEmpty(statusMessage) ? "d-none" : "") mb-3">
                 @statusMessage
             </div>
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <div class="alert alert-danger py-2 px-3 small rounded-3 mb-3">@errorMessage</div>
+            }
 
             <!-- TAB 1: Shop Orders & Editable Menu -->
             <div id="tab-orders-menu" class="portal-tab-panel">
@@ -457,34 +465,102 @@
                     <section class="panel-card">
                         <div class="card-title-row">
                             <h2 class="card-heading">Incoming Shop Orders</h2>
-                            <span class="coord-readout">2 Active Orders</span>
+                            <span class="coord-readout">@activeOrders.Count Active @(activeOrders.Count == 1 ? "Order" : "Orders")</span>
                         </div>
 
                         <div class="d-flex flex-column gap-3">
-                            <div class="order-ticket">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <span class="fw-bold" style="color: var(--maroon); font-size: 13px;">Order #1042 &middot; Juan Dela Cruz</span>
-                                    <span class="badge rounded-pill" style="background: #FFEED8; color: #7C5800;">Preparing</span>
+                            @if (!activeOrders.Any())
+                            {
+                                <div class="order-ticket small" style="color: var(--muted);">
+                                    No active orders right now. New student orders will show here.
                                 </div>
-                                <div class="small mb-2">2x Pork Sisig Meal, 1x Iced Gulaman &middot; <strong>&#8369;170.00</strong></div>
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <span class="small" style="color: var(--muted);">Pickup: 12:15 PM (GCash Paid)</span>
-                                    <button type="button" class="btn-save-maroon py-1 px-3 order-status-btn">Mark Ready for Pickup</button>
-                                </div>
-                            </div>
+                            }
 
-                            <div class="order-ticket">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <span class="fw-bold" style="color: var(--maroon); font-size: 13px;">Order #1043 &middot; Maria Santos</span>
-                                    <span class="badge rounded-pill" style="background: #E8F5E9; color: #1B5E20;">Ready for Pickup</span>
+                            @foreach (var ord in activeOrders)
+                            {
+                                var studentName = string.IsNullOrWhiteSpace(ord.Student?.FullName) ? "Student" : ord.Student.FullName;
+                                var itemSummary = string.Join(", ", ord.Items.Select(i => $"{i.Quantity}x {i.Product?.ProductName ?? "Item"}"));
+                                var badgeText = ord.Status switch
+                                {
+                                    OrderStatus.Confirmed => "New Order",
+                                    OrderStatus.Preparing => "Preparing",
+                                    _ => "Ready for Pickup"
+                                };
+                                var badgeStyle = ord.Status switch
+                                {
+                                    OrderStatus.Confirmed => "background: #F7E8EA; color: #6B0F1A;",
+                                    OrderStatus.Preparing => "background: #FFEED8; color: #7C5800;",
+                                    _ => "background: #E8F5E9; color: #1B5E20;"
+                                };
+
+                                <div class="order-ticket">
+                                    <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                                        <span class="fw-bold" style="color: var(--maroon); font-size: 13px;">Order #@ord.OrderId &middot; @studentName</span>
+                                        <span class="badge rounded-pill" style="@badgeStyle">@badgeText</span>
+                                    </div>
+                                    <div class="small">@itemSummary &middot; <strong>&#8369;@ord.TotalAmount.ToString("0.00")</strong></div>
+                                    <div class="small mb-2" style="color: var(--muted);">
+                                        @ord.Stall?.StallName &middot; Pickup: @ord.PickupTime.ToString("MMM dd, h:mm tt") (Cash on Pickup)
+                                    </div>
+
+                                    <div class="d-flex flex-wrap justify-content-end gap-2">
+                                        @if (ord.Status == OrderStatus.Confirmed)
+                                        {
+                                            <form asp-controller="Owner" asp-action="RejectOrder" method="post" class="m-0"
+                                                  onsubmit="return confirm('Reject this order?');">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="orderId" value="@ord.OrderId" />
+                                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">Reject</button>
+                                            </form>
+                                            <form asp-controller="Owner" asp-action="AcceptOrder" method="post" class="m-0">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="orderId" value="@ord.OrderId" />
+                                                <button type="submit" class="btn-save-maroon py-1 px-3">Accept</button>
+                                            </form>
+                                        }
+                                        else if (ord.Status == OrderStatus.Preparing)
+                                        {
+                                            <form asp-controller="Owner" asp-action="MarkReady" method="post" class="m-0">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="orderId" value="@ord.OrderId" />
+                                                <button type="submit" class="btn-save-maroon py-1 px-3">Mark Ready for Pickup</button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            if (ord.PickupTime <= now)
+                                            {
+                                                <form asp-controller="Owner" asp-action="MarkNoShow" method="post" class="m-0"
+                                                      onsubmit="return confirm('Mark this order as a no-show?');">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="orderId" value="@ord.OrderId" />
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">No-show</button>
+                                                </form>
+                                            }
+                                            <form asp-controller="Owner" asp-action="MarkCompleted" method="post" class="m-0"
+                                                  onsubmit="return confirm('Confirm that you received the cash payment?');">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="orderId" value="@ord.OrderId" />
+                                                <input type="hidden" name="cashReceived" value="true" />
+                                                <button type="submit" class="btn-update-gold py-1 px-3">Cash Received</button>
+                                            </form>
+                                        }
+                                    </div>
                                 </div>
-                                <div class="small mb-2">1x Tofu Sisig Budget Meal &middot; <strong>&#8369;65.00</strong></div>
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <span class="small" style="color: var(--muted);">Pickup: 12:20 PM (Cash on Pickup)</span>
-                                    <button type="button" class="btn-update-gold py-1 px-3 order-status-btn">Complete Pickup</button>
-                                </div>
-                            </div>
+                            }
                         </div>
+
+                        @if (finishedOrders.Any())
+                        {
+                            <h3 class="field-label mt-4">Recently Finished</h3>
+                            @foreach (var ord in finishedOrders)
+                            {
+                                <div class="d-flex justify-content-between small py-1" style="border-top: 1px solid var(--line);">
+                                    <span>Order #@ord.OrderId &middot; &#8369;@ord.TotalAmount.ToString("0.00")</span>
+                                    <span style="color: var(--muted);">@(ord.Status == OrderStatus.NoShow ? "No-show" : ord.Status.ToString())</span>
+                                </div>
+                            }
+                        }
                     </section>
 
                     <!-- Right Card: Editable Shop Menu (Products) -->
@@ -807,26 +883,6 @@
                 const xPct = ((e.clientX - rect.left) / rect.width) * 100;
                 const yPct = ((e.clientY - rect.top) / rect.height) * 100;
                 setPinPosition(xPct, yPct);
-            });
-
-            document.querySelectorAll('.order-status-btn').forEach(btn => {
-                btn.addEventListener('click', function() {
-                    const card = btn.closest('.order-ticket');
-                    const badge = card.querySelector('.badge');
-                    if (btn.textContent.includes('Ready')) {
-                        badge.textContent = 'Ready for Pickup';
-                        badge.style.background = '#E8F5E9';
-                        badge.style.color = '#1B5E20';
-                        btn.textContent = 'Complete Pickup';
-                        btn.className = 'btn-update-gold py-1 px-3 order-status-btn';
-                    } else {
-                        badge.textContent = 'Completed';
-                        badge.style.background = '#ECEBE1';
-                        badge.style.color = '#574241';
-                        btn.disabled = true;
-                        btn.textContent = 'Picked Up';
-                    }
-                });
             });
         })();
     </script>

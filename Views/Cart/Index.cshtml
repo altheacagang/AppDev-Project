@@ -1,4 +1,4 @@
-﻿@using LaGilap.Models
+@using LaGilap.Models
 @model IEnumerable<Order>
 @{
     Layout = "_Layout";
@@ -82,7 +82,18 @@
                                 <tr>
                                     <td class="fw-semibold">@(item.Product?.ProductName ?? $"Product #{item.ProductId}")</td>
                                     <td>&#8369;@item.UnitPrice.ToString("0.00")</td>
-                                    <td>@item.Quantity</td>
+                                    <td>
+                                        <form asp-controller="Cart" asp-action="UpdateQuantity" method="post" class="d-flex align-items-center gap-1 m-0">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="orderItemId" value="@item.OrderItemId" />
+                                            <input type="number" name="quantity" value="@item.Quantity" min="1" max="100"
+                                                   class="form-control form-control-sm text-center rounded-3"
+                                                   style="width: 65px;" aria-label="Quantity" />
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0" style="font-size: 12px;">
+                                                Update
+                                            </button>
+                                        </form>
+                                    </td>
                                     <td class="fw-semibold">&#8369;@((item.Quantity * item.UnitPrice).ToString("0.00"))</td>
                                     <td class="text-end">
                                         <form asp-controller="Cart" asp-action="RemoveItem" method="post" class="d-inline m-0">
@@ -163,6 +174,13 @@
                 @foreach (var ord in activeOrders)
                 {
                     var itemSummary = string.Join(", ", ord.Items.Select(i => $"{i.Quantity}x {i.Product?.ProductName ?? "Item"}"));
+                    var statusText = ord.Status switch
+                    {
+                        OrderStatus.Confirmed => "Waiting for stall",
+                        OrderStatus.ReadyForPickup => "Ready for pickup",
+                        OrderStatus.NoShow => "No-show",
+                        _ => ord.Status.ToString()
+                    };
                     var badgeStyle = ord.Status is OrderStatus.Cancelled or OrderStatus.Rejected or OrderStatus.NoShow
                         ? "background: #FFDAD6; color: #410002;"
                         : "background: #D9F5E5; color: #0D3D24;";
@@ -179,7 +197,7 @@
                         </div>
                         <div class="d-flex align-items-center gap-2">
                             <span class="badge rounded-pill px-3 py-1" style="@badgeStyle">
-                                @ord.Status
+                                @statusText
                             </span>
                             @if (ord.Status == OrderStatus.Confirmed)
                             {

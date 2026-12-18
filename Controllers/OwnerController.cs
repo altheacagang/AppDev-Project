@@ -1,6 +1,7 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using LaGilap.Data;
 using LaGilap.Models;
+using LaGilap.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -68,6 +69,33 @@ namespace LaGilap.Controllers
 
             ViewBag.Stall = stall;
             ViewBag.Products = products;
+
+            // Only orders from stalls this user really owns
+            var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+            var ownerOrders = _context.Orders
+                .AsNoTracking()
+                .Include(o => o.Stall)
+                .Include(o => o.Student)
+                .Include(o => o.Items)
+                    .ThenInclude(i => i.Product)
+                .Where(o => o.Stall!.OwnerId == ownerId);
+
+            ViewBag.ActiveOrders = await ownerOrders
+                .Where(o => o.Status == OrderStatus.Confirmed
+                         || o.Status == OrderStatus.Preparing
+                         || o.Status == OrderStatus.ReadyForPickup)
+                .OrderBy(o => o.PickupTime)
+                .ToListAsync();
+
+            ViewBag.FinishedOrders = await ownerOrders
+                .Where(o => o.Status == OrderStatus.Completed
+                         || o.Status == OrderStatus.Rejected
+                         || o.Status == OrderStatus.Cancelled
+                         || o.Status == OrderStatus.NoShow)
+                .OrderByDescending(o => o.CreatedAt)
+                .Take(5)
+                .ToListAsync();
+
             return View();
         }
 
@@ -213,10 +241,10 @@ namespace LaGilap.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // FR-024: Order Completion - Stall owner marks an order as collected/paid and completed
+        // FR-024: Order Completion - Stall owner confirms cash received and marks order completed
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> MarkCompleted(int orderId, string? returnUrl = null)
+        public async Task<IActionResult> MarkCompleted(int orderId, bool cashReceived = false, string? returnUrl = null)
         {
             var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
@@ -232,6 +260,12 @@ namespace LaGilap.Controllers
                 return Redirect(returnUrl ?? Url.Action(nameof(Index))!);
             }
 
+            if (!cashReceived)
+            {
+                TempData["Error"] = "Please confirm that cash was received before completing the order.";
+                return Redirect(returnUrl ?? Url.Action(nameof(Index))!);
+            }
+
             order.IsPaid = true;
             order.PaidAt = DateTime.UtcNow;
             order.Status = OrderStatus.Completed;
@@ -240,6 +274,60 @@ namespace LaGilap.Controllers
 
             TempData["Success"] = $"Order #{order.OrderId} marked as Paid and Completed.";
             return Redirect(returnUrl ?? Url.Action(nameof(Index))!);
+        }
+
+        // Moves an order to its next status. It is checked and updated in one step, so an owner
+        // cannot skip a step, change another stall's order, or accept one the student just cancelled.
+        private async Task<IActionResult> ChangeStatusAsync(
+            int orderId, OrderStatus from, OrderStatus to, string doneText)
+        {
+            var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+
+            var changed = await _context.Orders
+                .Where(o => o.OrderId == orderId
+                         && o.Stall!.OwnerId == ownerId
+                         && o.Status == from)
+                .ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, to));
+
+            if (changed == 1)
+                TempData["Success"] = $"Order #{orderId} {doneText}";
+            else
+                TempData["Error"] = $"Order #{orderId} could not be updated. It may have been cancelled or already changed.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Owner accepts the order. The student can no longer cancel after this.
+        [HttpPost, ValidateAntiForgeryToken]
+        public Task<IActionResult> AcceptOrder(int orderId) =>
+            ChangeStatusAsync(orderId, OrderStatus.Confirmed, OrderStatus.Preparing,
+                "accepted. It is now being prepared.");
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public Task<IActionResult> RejectOrder(int orderId) =>
+            ChangeStatusAsync(orderId, OrderStatus.Confirmed, OrderStatus.Rejected, "was rejected.");
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public Task<IActionResult> MarkReady(int orderId) =>
+            ChangeStatusAsync(orderId, OrderStatus.Preparing, OrderStatus.ReadyForPickup,
+                "is ready for pickup.");
+
+        // Only possible once the pickup time has passed
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> MarkNoShow(int orderId)
+        {
+            var now = PickupSlots.ManilaNow();
+            var tooEarly = await _context.Orders
+                .AnyAsync(o => o.OrderId == orderId && o.PickupTime > now);
+
+            if (tooEarly)
+            {
+                TempData["Error"] = "You can only mark a no-show after the pickup time has passed.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            return await ChangeStatusAsync(orderId, OrderStatus.ReadyForPickup, OrderStatus.NoShow,
+                "was marked as a no-show.");
         }
     }
 }
