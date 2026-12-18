@@ -1,120 +1,331 @@
-﻿@model LaGilap.Models.Stall
+﻿
+@model LaGilap.Models.Stall
+
 @{
     Layout = "_Layout";
-    ViewData["Title"] = $"{Model.StallName} — Menu & Pickup — LAGILAP";
-    var products = Model.Products?.OrderBy(p => p.ProductId).ToList() ?? new List<LaGilap.Models.Product>();
+
+    ViewData["Title"] =
+        $"{Model.StallName} — Menu & Pickup — LAGILAP";
+
+    var products = Model.Products?
+        .OrderBy(p => p.ProductId)
+        .ToList()
+        ?? new List<LaGilap.Models.Product>();
+
+    bool canOrder = ViewBag.CanOrder == true;
+
+    string verificationStatus =
+        ViewBag.VerificationStatus ?? "Guest";
+
+    bool isLoggedIn =
+        User.Identity?.IsAuthenticated == true;
+
+    bool isStudent = User.IsInRole("Student");
 }
 
 <div class="py-4 d-flex flex-column gap-4">
+
+    <!-- Back Button -->
+
     <div>
-        <a asp-controller="Stalls" asp-action="Index"
+
+        <a asp-controller="Stalls"
+           asp-action="Index"
            class="small fw-semibold text-decoration-none"
-           style="color: var(--lagilap-maroon, #74121D);">
+           style="color:var(--lagilap-maroon, #74121D);">
+
             &larr; Back to Food Stalls
+
         </a>
+
     </div>
 
-    <!-- Stall Header Banner -->
+    <!-- Stall Header -->
+
     <section class="bg-white rounded-4 p-4 p-md-5 shadow-sm"
-             style="border: 1px solid var(--lagilap-border, #DEC0BE);">
+             style="border:1px solid var(--lagilap-border, #DEC0BE);">
+
         <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+
             <div>
+
                 <div class="d-flex align-items-center gap-2 mb-1">
+
                     <span class="rounded-pill px-3 py-1 fw-semibold"
-                          style="background: #FFEDEC; color: var(--lagilap-maroon, #74121D); font-size: 12px;">
-                        @(string.IsNullOrWhiteSpace(Model.Landmark) ? $"Stall #{Model.StallId:00}" : Model.Landmark)
+                          style="background:#FFEDEC;
+                                 color:#74121D;
+                                 font-size:12px;">
+
+                        @(string.IsNullOrWhiteSpace(Model.Landmark)
+                            ? $"Stall #{Model.StallId:00}"
+                            : Model.Landmark)
+
                     </span>
+
                     <span class="rounded-pill px-3 py-1 fw-semibold"
-                          style="background: #D9F5E5; color: #0D3D24; font-size: 12px;">
-                        Open Now
+                          style="background:#D9F5E5;
+                                 color:#0D3D24;
+                                 font-size:12px;">
+
+                        Active Stall
+
                     </span>
+
                 </div>
+
                 <h1 class="font-display m-0"
-                    style="color: var(--lagilap-maroon, #74121D); font-size: clamp(26px, 3vw, 36px);">
+                    style="color:#74121D; font-size:32px;">
+
                     @Model.StallName
+
                 </h1>
+
                 @if (!string.IsNullOrWhiteSpace(Model.Description))
                 {
-                    <p class="mt-2 mb-0" style="color: var(--lagilap-muted, #574241); font-size: 15px;">
+                    <p class="mt-2 mb-0 text-muted">
+
                         @Model.Description
+
                     </p>
                 }
+
             </div>
 
-            <a asp-controller="Cart" asp-action="Index"
-               class="btn lagilap-btn-primary rounded-pill px-4 py-2 fw-semibold">
-                View Pickup Cart
-            </a>
+            @if (canOrder)
+            {
+                <a asp-controller="Cart"
+                   asp-action="Index"
+                   class="btn lagilap-btn-primary rounded-pill px-4 py-2 fw-semibold">
+
+                    View Pickup Cart
+
+                </a>
+            }
+            else
+            {
+                <button type="button"
+                        class="btn btn-secondary rounded-pill px-4 py-2"
+                        disabled>
+
+                    View Pickup Cart
+
+                </button>
+            }
+
         </div>
+
     </section>
 
-    <!-- Menu Items Grid -->
+    <!-- Verification Notice -->
+
+    @if (!canOrder)
+    {
+        <section class="rounded-4 p-4"
+                 style="background:#FFF4DC;
+                        border:1px solid #E5C77D;">
+
+            @if (!isLoggedIn)
+            {
+                <h5 class="fw-bold">
+                    Student Account Required
+                </h5>
+
+                <p class="mb-3">
+
+                    You may browse food stalls and menus.
+                    Please log in with a verified student
+                    account to place an order.
+
+                </p>
+
+                <a asp-controller="Account"
+                   asp-action="Login"
+                   class="btn lagilap-btn-primary rounded-pill px-4">
+
+                    Login
+
+                </a>
+            }
+            else if (isStudent)
+            {
+                <h5 class="fw-bold">
+
+                    Student Verification Required
+
+                </h5>
+
+                <p class="mb-2">
+
+                    Your verification status:
+
+                    <strong>@verificationStatus</strong>
+
+                </p>
+
+                <p class="mb-3">
+
+                    You may browse food stalls and menus,
+                    but your account must be approved
+                    before you can add items to your cart
+                    or place an order.
+
+                </p>
+
+                <a asp-controller="Account"
+                   asp-action="Verification"
+                   class="btn lagilap-btn-primary rounded-pill px-4">
+
+                    View Verification Status
+
+                </a>
+            }
+            else
+            {
+                <h5 class="fw-bold">
+
+                    Student Ordering Only
+
+                </h5>
+
+                <p class="mb-0">
+
+                    Only verified student accounts
+                    can place pickup orders.
+
+                </p>
+            }
+
+        </section>
+    }
+
+    <!-- Menu Items -->
+
     <section>
-        <h2 class="h5 fw-bold mb-3" style="color: var(--lagilap-ink, #1B1C16);">
+
+        <h2 class="h5 fw-bold mb-3"
+            style="color:#1B1C16;">
+
             Available Menu (@products.Count)
+
         </h2>
 
         @if (products.Any())
         {
             <div class="row g-3">
+
                 @foreach (var item in products)
                 {
                     <div class="col-md-4">
+
                         <div class="bg-white rounded-4 p-4 shadow-sm h-100 d-flex flex-column justify-content-between"
-                             style="border: 1px solid var(--lagilap-border, #DEC0BE);">
+                             style="border:1px solid #DEC0BE;">
+
                             <div>
+
                                 <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                                    <h3 class="h6 fw-bold m-0" style="color: var(--lagilap-ink, #1B1C16);">
+
+                                    <h3 class="h6 fw-bold m-0">
+
                                         @item.ProductName
+
                                     </h3>
+
                                     <span class="badge rounded-pill"
-                                          style="@(item.IsAvailable ? "background:#D9F5E5;color:#0D3D24;" : "background:#FFDAD6;color:#410002;")">
-                                        @(item.IsAvailable ? "Available" : "Unavailable")
+                                          style="@(item.IsAvailable
+                                              ? "background:#D9F5E5;color:#0D3D24;"
+                                              : "background:#FFDAD6;color:#410002;")">
+
+                                        @(item.IsAvailable
+                                            ? "Available"
+                                            : "Unavailable")
+
                                     </span>
+
                                 </div>
 
                                 @if (!string.IsNullOrWhiteSpace(item.Description))
                                 {
-                                    <p class="small mb-3" style="color: var(--lagilap-muted, #574241);">
+                                    <p class="small mb-3 text-muted">
+
                                         @item.Description
+
                                     </p>
                                 }
+
                             </div>
 
                             <div class="d-flex align-items-center justify-content-between pt-3"
-                                 style="border-top: 1px solid var(--lagilap-border, #DEC0BE);">
-                                <span class="fw-bold" style="color: var(--lagilap-maroon, #74121D); font-size: 16px;">
+                                 style="border-top:1px solid #DEC0BE;">
+
+                                <span class="fw-bold"
+                                      style="color:#74121D; font-size:16px;">
+
                                     &#8369;@item.Price.ToString("0.00")
+
                                 </span>
 
-                                @if (item.IsAvailable)
+                                @if (!item.IsAvailable)
                                 {
-                                    <form asp-controller="Cart" asp-action="Add" method="post" class="m-0">
+                                    <button type="button"
+                                            class="btn btn-sm btn-secondary rounded-pill px-3"
+                                            disabled>
+
+                                        Sold Out
+
+                                    </button>
+                                }
+                                else if (canOrder)
+                                {
+                                    <form asp-controller="Cart"
+                                          asp-action="Add"
+                                          method="post"
+                                          class="m-0">
+
                                         @Html.AntiForgeryToken()
-                                        <input type="hidden" name="productId" value="@item.ProductId" />
-                                        <button type="submit" class="btn btn-sm lagilap-btn-primary rounded-pill px-3 fw-semibold">
+
+                                        <input type="hidden"
+                                               name="productId"
+                                               value="@item.ProductId" />
+
+                                        <button type="submit"
+                                                class="btn btn-sm lagilap-btn-primary rounded-pill px-3 fw-semibold">
+
                                             + Add to Cart
+
                                         </button>
+
                                     </form>
                                 }
                                 else
                                 {
-                                    <button type="button" class="btn btn-sm btn-secondary rounded-pill px-3" disabled>
-                                        Sold Out
+                                    <button type="button"
+                                            class="btn btn-sm btn-secondary rounded-pill px-3"
+                                            disabled>
+
+                                        + Add to Cart
+
                                     </button>
                                 }
+
                             </div>
+
                         </div>
+
                     </div>
                 }
+
             </div>
         }
         else
         {
             <div class="bg-white rounded-4 p-4 text-center"
-                 style="border: 1px solid var(--lagilap-border, #DEC0BE); color: var(--lagilap-muted, #574241);">
+                 style="border:1px solid #DEC0BE;">
+
                 This stall hasn't posted any menu items yet.
+
             </div>
         }
+
     </section>
+
 </div>

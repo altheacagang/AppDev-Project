@@ -1,4 +1,5 @@
-﻿using LaGilap.Data;
+﻿
+using LaGilap.Data;
 using LaGilap.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -40,37 +41,61 @@ namespace LaGilap.Controllers
             public int ApprovedCount { get; set; }
             public int RejectedCount { get; set; }
             public int TotalUsersCount { get; set; }
-            public List<StudentVerification> Verifications { get; set; } = new();
-            public List<AdminUserRow> Users { get; set; } = new();
+
+            public List<StudentVerification> Verifications
+                { get; set; } = new();
+
+            public List<AdminUserRow> Users
+                { get; set; } = new();
         }
 
-        private async Task<AdminDashboardViewModel> BuildDashboardViewModelAsync(string statusFilter)
+        // ---------- Dashboard ----------
+        private async Task<AdminDashboardViewModel>
+            BuildDashboardViewModelAsync(string statusFilter)
         {
-            var query = _context.StudentVerifications
-                .Include(v => v.User)
-                .Include(v => v.ReviewedBy)
-                .OrderByDescending(v => v.SubmittedAt)
-                .AsQueryable();
+            var allVerifications =
+                await _context.StudentVerifications
+                    .AsNoTracking()
+                    .Include(v => v.User)
+                    .Include(v => v.ReviewedBy)
+                    .OrderByDescending(v => v.SubmittedAt)
+                    .ThenByDescending(v => v.VerificationId)
+                    .ToListAsync();
 
+            // Get only the latest application per user
+            var latestVerifications = allVerifications
+                .GroupBy(v => v.UserId)
+                .Select(g => g.First())
+                .OrderByDescending(v => v.SubmittedAt)
+                .ThenByDescending(v => v.VerificationId)
+                .ToList();
+
+            var filteredVerifications = latestVerifications;
+
+            // Filter by verification status
             if (!string.IsNullOrWhiteSpace(statusFilter) &&
                 statusFilter != "All" &&
-                Enum.TryParse<VerificationStatus>(statusFilter, out var parsedStatus))
+                Enum.TryParse<VerificationStatus>(
+                    statusFilter, true, out var parsedStatus))
             {
-                query = query.Where(v => v.Status == parsedStatus);
+                filteredVerifications = latestVerifications
+                    .Where(v => v.Status == parsedStatus)
+                    .ToList();
             }
-
-            var allVerifications = await _context.StudentVerifications.ToListAsync();
-            var filteredVerifications = await query.ToListAsync();
 
             var allUsers = await _userManager.Users
                 .OrderBy(u => u.Email)
                 .ToListAsync();
 
             var userRows = new List<AdminUserRow>();
+
             foreach (var u in allUsers)
             {
-                var roles = await _userManager.GetRolesAsync(u);
-                var isLocked = await _userManager.IsLockedOutAsync(u);
+                var roles =
+                    await _userManager.GetRolesAsync(u);
+
+                var isLocked =
+                    await _userManager.IsLockedOutAsync(u);
 
                 userRows.Add(new AdminUserRow
                 {
@@ -85,144 +110,341 @@ namespace LaGilap.Controllers
 
             return new AdminDashboardViewModel
             {
-                PendingCount = allVerifications.Count(v => v.Status == VerificationStatus.Pending),
-                ApprovedCount = allVerifications.Count(v => v.Status == VerificationStatus.Approved),
-                RejectedCount = allVerifications.Count(v => v.Status == VerificationStatus.Rejected),
+                PendingCount = latestVerifications.Count(v =>
+                    v.Status == VerificationStatus.Pending),
+
+                ApprovedCount = latestVerifications.Count(v =>
+                    v.Status == VerificationStatus.Approved),
+
+                RejectedCount = latestVerifications.Count(v =>
+                    v.Status == VerificationStatus.Rejected),
+
                 TotalUsersCount = allUsers.Count,
+
                 Verifications = filteredVerifications,
+
                 Users = userRows
             };
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(string statusFilter = "All")
+        public async Task<IActionResult> Index(
+            string statusFilter = "All")
         {
-            var vm = await BuildDashboardViewModelAsync(statusFilter);
+            var vm =
+                await BuildDashboardViewModelAsync(statusFilter);
+
             ViewBag.StatusFilter = statusFilter;
+
             return View("Index", vm);
         }
 
         [HttpGet]
-        public async Task<IActionResult> StudentVerifications(string statusFilter = "All")
+        public async Task<IActionResult> StudentVerifications(
+            string statusFilter = "All")
         {
-            var vm = await BuildDashboardViewModelAsync(statusFilter);
+            var vm =
+                await BuildDashboardViewModelAsync(statusFilter);
+
             ViewBag.StatusFilter = statusFilter;
+
             return View("StudentVerification", vm);
         }
 
+        // ---------- View Student ID or COR ----------
         [HttpGet]
         public async Task<IActionResult> ViewIdImage(int id)
         {
-            var verification = await _context.StudentVerifications.FindAsync(id);
-            if (verification == null || string.IsNullOrWhiteSpace(verification.IdImagePath))
-                return NotFound();
+            var verification =
+                await _context.StudentVerifications
+                    .FindAsync(id);
 
-            var safeFileName = Path.GetFileName(verification.IdImagePath);
-            var fullPath = Path.Combine(_environment.ContentRootPath, "App_Data", "StudentIds", safeFileName);
+            if (verification == null ||
+                string.IsNullOrWhiteSpace(
+                    verification.IdImagePath))
+            {
+                return NotFound();
+            }
+
+            var safeFileName =
+                Path.GetFileName(verification.IdImagePath);
+
+            var fullPath = Path.Combine(
+                _environment.ContentRootPath,
+                "App_Data",
+                "StudentIds",
+                safeFileName);
 
             if (!System.IO.File.Exists(fullPath))
+            {
                 return NotFound();
+            }
 
-            var ext = Path.GetExtension(safeFileName).ToLowerInvariant();
+            var ext = Path.GetExtension(
+                safeFileName).ToLowerInvariant();
+
             var contentType = ext switch
             {
+                ".jpg" => "image/jpeg",
+                ".jpeg" => "image/jpeg",
                 ".png" => "image/png",
                 ".webp" => "image/webp",
                 ".pdf" => "application/pdf",
-                _ => "image/jpeg"
+                _ => "application/octet-stream"
             };
+
+            Response.Headers["Cache-Control"] = "no-store";
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
 
             return PhysicalFile(fullPath, contentType);
         }
 
+        // ---------- Check latest pending request ----------
+        private async Task<StudentVerification?>
+            GetReviewableRequestAsync(int id)
+        {
+            var verification =
+                await _context.StudentVerifications
+                    .FindAsync(id);
+
+            if (verification == null)
+            {
+                TempData["ErrorMessage"] =
+                    "Verification request not found.";
+
+                return null;
+            }
+
+            var latestRequest =
+                await _context.StudentVerifications
+                    .AsNoTracking()
+                    .Where(v =>
+                        v.UserId == verification.UserId)
+                    .OrderByDescending(v => v.SubmittedAt)
+                    .ThenByDescending(v => v.VerificationId)
+                    .FirstOrDefaultAsync();
+
+            if (latestRequest == null ||
+                latestRequest.VerificationId != id)
+            {
+                TempData["ErrorMessage"] =
+                    "This is an outdated application. Please review the latest submission.";
+
+                return null;
+            }
+
+            if (latestRequest.Status !=
+                VerificationStatus.Pending)
+            {
+                TempData["ErrorMessage"] =
+                    "This application has already been reviewed.";
+
+                return null;
+            }
+
+            return verification;
+        }
+
+        // ---------- Approve ----------
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Approve(int id)
         {
-            var verification = await _context.StudentVerifications.FindAsync(id);
+            var verification =
+                await GetReviewableRequestAsync(id);
+
             if (verification == null)
             {
-                TempData["ErrorMessage"] = "Hindi nahanap ang verification request.";
-                return RedirectToAction(nameof(StudentVerifications));
+                return RedirectToAction(
+                    nameof(StudentVerifications));
             }
 
-            var admin = await _userManager.GetUserAsync(User);
-            verification.Status = VerificationStatus.Approved;
-            verification.RejectionReason = null;
-            verification.ReviewedById = admin?.Id;
-            verification.ReviewedAt = DateTime.UtcNow;
+            var admin =
+                await _userManager.GetUserAsync(User);
 
-            await _context.SaveChangesAsync();
-            TempData["SuccessMessage"] = $"Na-approve na ang Student ID ({verification.StudentIdNumber}).";
-            return RedirectToAction(nameof(StudentVerifications));
+            if (admin == null)
+                return Challenge();
+
+            var updatedRows =
+                await _context.StudentVerifications
+                    .Where(v =>
+                        v.VerificationId == id &&
+                        v.Status == VerificationStatus.Pending)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(
+                            v => v.Status,
+                            VerificationStatus.Approved)
+                        .SetProperty(
+                            v => v.RejectionReason,
+                            (string?)null)
+                        .SetProperty(
+                            v => v.ReviewedById,
+                            admin.Id)
+                        .SetProperty(
+                            v => v.ReviewedAt,
+                            DateTime.UtcNow));
+
+            if (updatedRows == 0)
+            {
+                TempData["ErrorMessage"] =
+                    "This application has already been reviewed.";
+
+                return RedirectToAction(
+                    nameof(StudentVerifications));
+            }
+
+            TempData["SuccessMessage"] =
+                $"Student ID ({verification.StudentIdNumber}) has been approved.";
+
+            return RedirectToAction(
+                nameof(StudentVerifications));
         }
 
+        // ---------- Reject ----------
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Reject(int id, string? rejectionReason)
+        public async Task<IActionResult> Reject(
+            int id, string? rejectionReason)
         {
-            var verification = await _context.StudentVerifications.FindAsync(id);
+            var verification =
+                await GetReviewableRequestAsync(id);
+
             if (verification == null)
             {
-                TempData["ErrorMessage"] = "Hindi nahanap ang verification request.";
-                return RedirectToAction(nameof(StudentVerifications));
+                return RedirectToAction(
+                    nameof(StudentVerifications));
             }
 
-            var admin = await _userManager.GetUserAsync(User);
-            verification.Status = VerificationStatus.Rejected;
-            verification.RejectionReason = string.IsNullOrWhiteSpace(rejectionReason)
-                ? "Hindi malinaw o hindi tugma ang isinumiteng Student ID."
-                : rejectionReason.Trim();
-            verification.ReviewedById = admin?.Id;
-            verification.ReviewedAt = DateTime.UtcNow;
+            var admin =
+                await _userManager.GetUserAsync(User);
 
-            await _context.SaveChangesAsync();
-            TempData["SuccessMessage"] = $"Na-reject ang Student ID ({verification.StudentIdNumber}).";
-            return RedirectToAction(nameof(StudentVerifications));
+            if (admin == null)
+                return Challenge();
+
+            var reason =
+                string.IsNullOrWhiteSpace(rejectionReason)
+                    ? "The submitted Student ID or COR is unclear or invalid."
+                    : rejectionReason.Trim();
+
+            if (reason.Length > 300)
+            {
+                TempData["ErrorMessage"] =
+                    "Rejection reason must not exceed 300 characters.";
+
+                return RedirectToAction(
+                    nameof(StudentVerifications));
+            }
+
+            var updatedRows =
+                await _context.StudentVerifications
+                    .Where(v =>
+                        v.VerificationId == id &&
+                        v.Status == VerificationStatus.Pending)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(
+                            v => v.Status,
+                            VerificationStatus.Rejected)
+                        .SetProperty(
+                            v => v.RejectionReason,
+                            reason)
+                        .SetProperty(
+                            v => v.ReviewedById,
+                            admin.Id)
+                        .SetProperty(
+                            v => v.ReviewedAt,
+                            DateTime.UtcNow));
+
+            if (updatedRows == 0)
+            {
+                TempData["ErrorMessage"] =
+                    "This application has already been reviewed.";
+
+                return RedirectToAction(
+                    nameof(StudentVerifications));
+            }
+
+            TempData["SuccessMessage"] =
+                $"Student ID ({verification.StudentIdNumber}) has been rejected.";
+
+            return RedirectToAction(
+                nameof(StudentVerifications));
         }
 
+        // ---------- Suspend User ----------
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> SuspendUser(string userId, int days = 30)
+        public async Task<IActionResult> SuspendUser(
+            string userId, int days = 30)
         {
-            var currentAdmin = await _userManager.GetUserAsync(User);
-            if (currentAdmin != null && currentAdmin.Id == userId)
+            var currentAdmin =
+                await _userManager.GetUserAsync(User);
+
+            if (currentAdmin != null &&
+                currentAdmin.Id == userId)
             {
-                TempData["ErrorMessage"] = "Hindi mo pwedeng i-suspend ang sarili mong admin account.";
-                return RedirectToAction(nameof(StudentVerifications));
+                TempData["ErrorMessage"] =
+                    "You cannot suspend your own admin account.";
+
+                return RedirectToAction(
+                    nameof(StudentVerifications));
             }
 
-            var user = await _userManager.FindByIdAsync(userId);
+            var user =
+                await _userManager.FindByIdAsync(userId);
+
             if (user == null)
             {
-                TempData["ErrorMessage"] = "Hindi nahanap ang user account.";
-                return RedirectToAction(nameof(StudentVerifications));
+                TempData["ErrorMessage"] =
+                    "User account not found.";
+
+                return RedirectToAction(
+                    nameof(StudentVerifications));
             }
 
-            await _userManager.SetLockoutEnabledAsync(user, true);
+            await _userManager.SetLockoutEnabledAsync(
+                user, true);
+
             var lockoutEnd = days > 0
                 ? DateTimeOffset.UtcNow.AddDays(days)
                 : DateTimeOffset.UtcNow.AddYears(100);
 
-            await _userManager.SetLockoutEndDateAsync(user, lockoutEnd);
-            TempData["SuccessMessage"] = $"Na-suspend ang account ni {user.Email}.";
-            return RedirectToAction(nameof(StudentVerifications));
+            await _userManager.SetLockoutEndDateAsync(
+                user, lockoutEnd);
+
+            TempData["SuccessMessage"] =
+                $"Account {user.Email} has been suspended.";
+
+            return RedirectToAction(
+                nameof(StudentVerifications));
         }
 
+        // ---------- Activate User ----------
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ActivateUser(string userId)
+        public async Task<IActionResult> ActivateUser(
+            string userId)
         {
-            var user = await _userManager.FindByIdAsync(userId);
+            var user =
+                await _userManager.FindByIdAsync(userId);
+
             if (user == null)
             {
-                TempData["ErrorMessage"] = "Hindi nahanap ang user account.";
-                return RedirectToAction(nameof(StudentVerifications));
+                TempData["ErrorMessage"] =
+                    "User account not found.";
+
+                return RedirectToAction(
+                    nameof(StudentVerifications));
             }
 
-            await _userManager.SetLockoutEndDateAsync(user, null);
-            TempData["SuccessMessage"] = $"Na-activate muli ang account ni {user.Email}.";
-            return RedirectToAction(nameof(StudentVerifications));
+            await _userManager.SetLockoutEndDateAsync(
+                user, null);
+
+            TempData["SuccessMessage"] =
+                $"Account {user.Email} has been activated.";
+
+            return RedirectToAction(
+                nameof(StudentVerifications));
         }
     }
 }
+    

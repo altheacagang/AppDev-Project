@@ -1,278 +1,311 @@
-﻿@{
+﻿
+@using LaGilap.Models
+
+@{
     Layout = "_Layout";
-    ViewData["Title"] = "Student Account Verification — LAGILAP";
+    ViewData["Title"] = "Student Account Verification - LAGILAP";
+
+    var request = ViewBag.LatestRequest as StudentVerification;
+
+    string fullName = ViewBag.FullName ?? "Student";
+    string email = ViewBag.UserEmail ?? "Not available";
+
+    bool isSeller = ViewBag.IsSeller == true;
+
+    bool approved =
+        request?.Status == VerificationStatus.Approved;
+
+    bool rejected =
+        request?.Status == VerificationStatus.Rejected;
+
+    string status =
+        request?.Status.ToString() ?? "Not Submitted";
+
+    string badgeColor = approved
+        ? "#D9F5E5"
+        : rejected ? "#FCE4E4" : "#FFEED8";
+
+    string textColor = approved
+        ? "#1B6B43"
+        : rejected ? "#A61B1B" : "#9A5B00";
+
+    string heading = approved
+        ? $"Application Approved! Welcome, {fullName}"
+        : rejected
+            ? "Application Rejected"
+            : request == null
+                ? "Student Verification Required"
+                : "Application Under Review";
 }
 
-<div class="py-4 d-flex flex-column align-items-center justify-content-center gap-4">
-    <!-- Interactive 2-State Switcher -->
-    <div role="tablist" aria-label="Verification State Preview"
-         class="d-inline-flex align-items-center gap-1 p-1 rounded-pill bg-white shadow-sm"
-         style="border: 1px solid var(--lagilap-border, #DEC0BE);">
-        <button id="tab-pending" type="button" role="tab" aria-selected="true"
-                class="btn btn-sm rounded-pill px-4 py-2 fw-semibold border-0 verify-tab active"
-                style="font-size: 12px; letter-spacing: 0.25px;">
-            State 1: Pending Approval
-        </button>
-        <button id="tab-approved" type="button" role="tab" aria-selected="false"
-                class="btn btn-sm rounded-pill px-4 py-2 fw-semibold border-0 verify-tab"
-                style="font-size: 12px; letter-spacing: 0.25px;">
-            State 2: Approved
-        </button>
-    </div>
+<div class="py-4 d-flex justify-content-center">
 
-    <!-- STATE 1: Pending Approval (Guest Browsing Allowed) -->
-    <section id="state-pending" aria-labelledby="pending-title"
-             class="w-100 bg-white rounded-4 p-4 p-md-5 shadow-sm d-flex flex-column gap-4"
-             style="max-width: 720px; border: 1px solid var(--lagilap-border, #DEC0BE);">
+    <section class="w-100 bg-white rounded-4 p-4 p-md-5 shadow-sm d-flex flex-column gap-4"
+             style="max-width:720px;
+                    border:1px solid var(--lagilap-border, #DEC0BE);">
+
+        <!-- Verification Status -->
+
         <div class="d-flex flex-column align-items-start gap-2">
+
             <span class="rounded-pill px-3 py-1 fw-semibold"
-                  style="background: #FFEED8; color: #412D00; font-size: 11px; letter-spacing: 0.3px;">
-                PENDING APPROVAL
+                  style="background:@badgeColor;
+                         color:@textColor;
+                         font-size:11px;">
+
+                @status.ToUpperInvariant()
+
             </span>
-            <h1 id="pending-title" class="font-display m-0"
-                style="color: var(--lagilap-ink, #1B1C16); font-size: clamp(26px, 2.8vw, 32px); line-height: 1.2; letter-spacing: -0.25px;">
-                Application Under Review
+
+            <h1 class="font-display m-0"
+                style="color:#1B1C16;
+                       font-size:30px;">
+
+                @heading
+
             </h1>
-            <p class="m-0" style="color: var(--lagilap-muted, #574241); font-size: 14px; line-height: 20px;">
-                An admin is currently verifying your PUP Student ID. You can continue browsing food stalls and the Lagoon map as a guest in the meantime.
-            </p>
-        </div>
 
-        <!-- 3-Step Progress Bar (1 Done -> 2 In Progress -> 3 Pending) -->
-        <div class="row g-3 py-1">
-            <div class="col-4 d-flex flex-column gap-1">
-                <div class="d-flex align-items-center gap-2">
-                    <span class="verify-step-circle rounded-circle d-flex align-items-center justify-content-center fw-semibold flex-shrink-0"
-                          style="background: #1B6B43; color: #FFFFFF;">
-                        &#10003;
-                    </span>
-                    <div class="flex-grow-1 rounded-pill" style="height: 4px; background: #1B6B43;"></div>
-                </div>
-                <span class="fw-semibold" style="color: var(--lagilap-ink, #1B1C16); font-size: 12px; letter-spacing: 0.25px;">
-                    1. Account Created
-                </span>
-                <span style="color: #1B6B43; font-size: 12px;">Completed</span>
-            </div>
-
-            <div class="col-4 d-flex flex-column gap-1">
-                <div class="d-flex align-items-center gap-2">
-                    <span class="verify-step-circle rounded-circle d-flex align-items-center justify-content-center fw-semibold flex-shrink-0"
-                          style="background: #FFEED8; color: #9A5B00; border: 1px solid #9A5B00;">
-                        &#8987;
-                    </span>
-                    <div class="flex-grow-1 rounded-pill" style="height: 4px; background: #EAE8DE;"></div>
-                </div>
-                <span class="fw-semibold" style="color: var(--lagilap-ink, #1B1C16); font-size: 12px; letter-spacing: 0.25px;">
-                    2. Admin Verification
-                </span>
-                <span style="color: #9A5B00; font-size: 12px;">In progress</span>
-            </div>
-
-            <div class="col-4 d-flex flex-column gap-1">
-                <div class="d-flex align-items-center gap-2">
-                    <span class="verify-step-circle rounded-circle d-flex align-items-center justify-content-center fw-semibold flex-shrink-0"
-                          style="background: #F0EEE3; color: var(--lagilap-muted, #574241); border: 1px solid var(--lagilap-border, #DEC0BE); font-size: 11px;">
-                        3
-                    </span>
-                </div>
-                <span class="fw-semibold" style="color: var(--lagilap-muted, #574241); font-size: 12px; letter-spacing: 0.25px;">
-                    3. Full Student Access
-                </span>
-                <span style="color: var(--lagilap-muted, #574241); font-size: 12px;">Pending</span>
-            </div>
-        </div>
-
-        <!-- Compact Summary Box -->
-        <div class="rounded-3 p-3" style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE);">
-            <div class="row g-3">
-                <div class="col-sm-6 d-flex flex-column">
-                    <span class="fw-semibold" style="color: var(--lagilap-muted, #574241); font-size: 11px; letter-spacing: 0.3px;">
-                        FULL NAME
-                    </span>
-                    <span class="fw-semibold" style="color: var(--lagilap-ink, #1B1C16); font-size: 16px;">
-                        Maria Clara Reyes
-                    </span>
-                </div>
-                <div class="col-sm-6 d-flex flex-column">
-                    <span class="fw-semibold" style="color: var(--lagilap-muted, #574241); font-size: 11px; letter-spacing: 0.3px;">
-                        STUDENT NUMBER
-                    </span>
-                    <span class="font-mono-code" style="color: var(--lagilap-ink, #1B1C16); font-size: 13px;">
-                        2023-04192-MN-0
-                    </span>
-                </div>
-                <div class="col-sm-6 d-flex flex-column">
-                    <span class="fw-semibold" style="color: var(--lagilap-muted, #574241); font-size: 11px; letter-spacing: 0.3px;">
-                        PUP EMAIL
-                    </span>
-                    <span class="text-break" style="color: var(--lagilap-ink, #1B1C16); font-size: 14px;">
-                        mcreyes@iskolarngbayan.pup.edu.ph
-                    </span>
-                </div>
-                <div class="col-sm-6 d-flex flex-column">
-                    <span class="fw-semibold" style="color: var(--lagilap-muted, #574241); font-size: 11px; letter-spacing: 0.3px;">
-                        ATTACHED STUDENT ID
-                    </span>
-                    <span class="font-mono-code fw-semibold" style="color: var(--lagilap-maroon, #74121D); font-size: 13px;">
-                        PUP_ID_Reyes_2023.jpg
-                    </span>
-                </div>
-            </div>
-        </div>
-
-        <!-- Actions -->
-        <div class="d-flex flex-wrap align-items-center gap-3 pt-1">
-            <a asp-controller="Stalls" asp-action="Index"
-               class="btn lagilap-btn-primary rounded-pill px-4 py-2 fw-semibold text-decoration-none"
-               style="font-size: 14px; letter-spacing: 0.25px;">
-                Continue as Guest &rarr;
-            </a>
-            <button type="button" id="btn-refresh-status"
-                    class="btn rounded-pill px-4 py-2 fw-semibold"
-                    style="background: #F6F4E9; color: var(--lagilap-ink, #1B1C16); border: 1px solid var(--lagilap-border, #DEC0BE); font-size: 14px; letter-spacing: 0.25px;">
-                Refresh Status
-            </button>
-        </div>
-    </section>
-
-    <!-- STATE 2: Approved -->
-    <section id="state-approved" aria-labelledby="approved-title"
-             class="d-none w-100 bg-white rounded-4 p-4 p-md-5 shadow-sm d-flex flex-column gap-4"
-             style="max-width: 720px; border: 1px solid var(--lagilap-border, #DEC0BE);">
-        <div class="d-flex flex-column align-items-start gap-2">
-            <span class="rounded-pill px-3 py-1 fw-semibold"
-                  style="background: #D9F5E5; color: #0D3D24; font-size: 11px; letter-spacing: 0.3px;">
-                APPROVED
-            </span>
-            <h1 id="approved-title" class="font-display m-0"
-                style="color: var(--lagilap-ink, #1B1C16); font-size: clamp(26px, 2.8vw, 32px); line-height: 1.2; letter-spacing: -0.25px;">
-                Application Approved! Welcome, Maria Clara
-            </h1>
-            <p class="m-0" style="color: var(--lagilap-muted, #574241); font-size: 14px; line-height: 20px;">
-                Your PUP Student ID has been verified. You now have full student access to order ahead for pickup and post in Student Latag.
-            </p>
-        </div>
-
-        <!-- 3-Step Progress Bar (All 3 Complete) -->
-        <div class="row g-3 py-1">
-            <div class="col-4 d-flex flex-column gap-1">
-                <div class="d-flex align-items-center gap-2">
-                    <span class="verify-step-circle rounded-circle d-flex align-items-center justify-content-center fw-semibold flex-shrink-0"
-                          style="background: #1B6B43; color: #FFFFFF;">
-                        &#10003;
-                    </span>
-                    <div class="flex-grow-1 rounded-pill" style="height: 4px; background: #1B6B43;"></div>
-                </div>
-                <span class="fw-semibold" style="color: var(--lagilap-ink, #1B1C16); font-size: 12px; letter-spacing: 0.25px;">
-                    1. Account Created
-                </span>
-                <span style="color: #1B6B43; font-size: 12px;">Completed</span>
-            </div>
-
-            <div class="col-4 d-flex flex-column gap-1">
-                <div class="d-flex align-items-center gap-2">
-                    <span class="verify-step-circle rounded-circle d-flex align-items-center justify-content-center fw-semibold flex-shrink-0"
-                          style="background: #1B6B43; color: #FFFFFF;">
-                        &#10003;
-                    </span>
-                    <div class="flex-grow-1 rounded-pill" style="height: 4px; background: #1B6B43;"></div>
-                </div>
-                <span class="fw-semibold" style="color: var(--lagilap-ink, #1B1C16); font-size: 12px; letter-spacing: 0.25px;">
-                    2. Admin Verification
-                </span>
-                <span style="color: #1B6B43; font-size: 12px;">Verified</span>
-            </div>
-
-            <div class="col-4 d-flex flex-column gap-1">
-                <div class="d-flex align-items-center gap-2">
-                    <span class="verify-step-circle rounded-circle d-flex align-items-center justify-content-center fw-semibold flex-shrink-0"
-                          style="background: #1B6B43; color: #FFFFFF;">
-                        &#10003;
-                    </span>
-                </div>
-                <span class="fw-semibold" style="color: var(--lagilap-ink, #1B1C16); font-size: 12px; letter-spacing: 0.25px;">
-                    3. Full Student Access
-                </span>
-                <span style="color: #1B6B43; font-size: 12px;">Active</span>
-            </div>
-        </div>
-
-        <!-- Compact Summary Box -->
-        <div class="rounded-3 p-3" style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE);">
-            <div class="row g-3">
-                <div class="col-sm-6 d-flex flex-column">
-                    <span class="fw-semibold" style="color: var(--lagilap-muted, #574241); font-size: 11px; letter-spacing: 0.3px;">
-                        FULL NAME
-                    </span>
-                    <span class="fw-semibold" style="color: var(--lagilap-ink, #1B1C16); font-size: 16px;">
-                        Maria Clara Reyes
-                    </span>
-                </div>
-                <div class="col-sm-6 d-flex flex-column">
-                    <span class="fw-semibold" style="color: var(--lagilap-muted, #574241); font-size: 11px; letter-spacing: 0.3px;">
-                        STUDENT NUMBER
-                    </span>
-                    <span class="font-mono-code" style="color: var(--lagilap-ink, #1B1C16); font-size: 13px;">
-                        2023-04192-MN-0
-                    </span>
-                </div>
-                <div class="col-sm-6 d-flex flex-column">
-                    <span class="fw-semibold" style="color: var(--lagilap-muted, #574241); font-size: 11px; letter-spacing: 0.3px;">
-                        PUP EMAIL
-                    </span>
-                    <span class="text-break" style="color: var(--lagilap-ink, #1B1C16); font-size: 14px;">
-                        mcreyes@iskolarngbayan.pup.edu.ph
-                    </span>
-                </div>
-                <div class="col-sm-6 d-flex flex-column">
-                    <span class="fw-semibold" style="color: var(--lagilap-muted, #574241); font-size: 11px; letter-spacing: 0.3px;">
-                        ATTACHED STUDENT ID
-                    </span>
-                    <span class="font-mono-code fw-semibold" style="color: #1B6B43; font-size: 13px;">
-                        PUP_ID_Reyes_2023.jpg
-                    </span>
-                </div>
-            </div>
-        </div>
-
-        <!-- Actions -->
-        <div class="d-flex flex-wrap align-items-center gap-3 pt-1">
-            <a asp-controller="Home" asp-action="Index"
-               class="btn lagilap-btn-primary rounded-pill px-4 py-2 fw-semibold text-decoration-none"
-               style="font-size: 14px; letter-spacing: 0.25px;">
-                Go to Student Dashboard &rarr;
-            </a>
-            <a asp-controller="Stalls" asp-action="Index"
-               class="btn rounded-pill px-4 py-2 fw-semibold text-decoration-none"
-               style="background: #F6F4E9; color: var(--lagilap-ink, #1B1C16); border: 1px solid var(--lagilap-border, #DEC0BE); font-size: 14px; letter-spacing: 0.25px;">
-                Browse Lagoon Stalls
-            </a>
-        </div>
-    </section>
-</div>
-
-@section Scripts {
-    <script>
-        (function() {
-            const pendingSection = document.getElementById('state-pending');
-            const approvedSection = document.getElementById('state-approved');
-            const tabPending = document.getElementById('tab-pending');
-            const tabApproved = document.getElementById('tab-approved');
-
-            function setVerificationState(state) {
-                const isApproved = state === 'approved';
-                pendingSection?.classList.toggle('d-none', isApproved);
-                approvedSection?.classList.toggle('d-none', !isApproved);
-
-                tabPending?.classList.toggle('active', !isApproved);
-                tabApproved?.classList.toggle('active', isApproved);
-                tabPending?.setAttribute('aria-selected', String(!isApproved));
-                tabApproved?.setAttribute('aria-selected', String(isApproved));
+            @if (approved)
+            {
+                <p class="text-muted m-0">
+                    Your student verification has been approved.
+                    You may now access your authorized features.
+                </p>
+            }
+            else if (rejected)
+            {
+                <p class="text-muted m-0">
+                    Your application was rejected.
+                    Please submit a valid Student ID or COR again.
+                    You may continue browsing food stalls.
+                </p>
+            }
+            else if (request == null)
+            {
+                <p class="text-muted m-0">
+                    Please submit your student information
+                    and proof of enrollment for verification.
+                </p>
+            }
+            else
+            {
+                <p class="text-muted m-0">
+                    An admin is currently reviewing your application.
+                    You can continue browsing while waiting for approval.
+                </p>
             }
 
-            tabPending?.addEventListener('click', () => setVerificationState('pending'));
-            tabApproved?.addEventListener('click', () => setVerificationState('approved'));
-            document.getElementById('btn-refresh-status')?.addEventListener('click', () => setVerificationState('approved'));
-        })();
-    </script>
-}
+        </div>
+
+        <!-- Verification Progress -->
+
+        <div class="row g-3 py-2">
+
+            <div class="col-4">
+
+                <div class="rounded-pill mb-2"
+                     style="height:5px;
+                            background:#1B6B43;">
+                </div>
+
+                <strong style="font-size:12px;">
+                    1. Account Created
+                </strong>
+
+                <div class="text-success"
+                     style="font-size:12px;">
+
+                    Completed
+
+                </div>
+
+            </div>
+
+            <div class="col-4">
+
+                <div class="rounded-pill mb-2"
+                     style="height:5px;
+                            background:@textColor;">
+                </div>
+
+                <strong style="font-size:12px;">
+                    2. Admin Verification
+                </strong>
+
+                <div style="font-size:12px;
+                            color:@textColor;">
+
+                    @status
+
+                </div>
+
+            </div>
+
+            <div class="col-4">
+
+                <div class="rounded-pill mb-2"
+                     style="height:5px;
+                            background:@(approved ? "#1B6B43" : "#EAE8DE");">
+                </div>
+
+                <strong style="font-size:12px;">
+                    3. Full Access
+                </strong>
+
+                <div style="font-size:12px;">
+
+                    @(approved ? "Active" : "Restricted")
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Student Information -->
+
+        <div class="rounded-3 p-3"
+             style="background:#F6F4E9;
+                    border:1px solid #DEC0BE;">
+
+            <div class="row g-3">
+
+                <div class="col-sm-6 d-flex flex-column">
+
+                    <small class="fw-semibold text-muted">
+                        FULL NAME
+                    </small>
+
+                    <strong>
+                        @fullName
+                    </strong>
+
+                </div>
+
+                <div class="col-sm-6 d-flex flex-column">
+
+                    <small class="fw-semibold text-muted">
+                        STUDENT NUMBER
+                    </small>
+
+                    <span>
+                        @(request?.StudentIdNumber ?? "Not submitted")
+                    </span>
+
+                </div>
+
+                <div class="col-sm-6 d-flex flex-column">
+
+                    <small class="fw-semibold text-muted">
+                        REGISTERED EMAIL
+                    </small>
+
+                    <span class="text-break">
+                        @email
+                    </span>
+
+                </div>
+
+                <div class="col-sm-6 d-flex flex-column">
+
+                    <small class="fw-semibold text-muted">
+                        ATTACHED STUDENT ID / COR
+                    </small>
+
+                    @if (!string.IsNullOrWhiteSpace(request?.IdImagePath))
+                    {
+                        <span style="color:#74121D;">
+
+                            Document uploaded
+                            (@System.IO.Path.GetExtension(request.IdImagePath).TrimStart('.').ToUpperInvariant())
+
+                        </span>
+                    }
+                    else
+                    {
+                        <span>
+                            Not uploaded
+                        </span>
+                    }
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Rejection Reason -->
+
+        @if (rejected)
+        {
+            <div class="alert alert-danger mb-0">
+
+                <strong>
+                    Reason for Rejection:
+                </strong>
+
+                <p class="mb-0 mt-1">
+
+                    @(string.IsNullOrWhiteSpace(request?.RejectionReason)
+                        ? "Please submit valid proof of enrollment."
+                        : request.RejectionReason)
+
+                </p>
+
+            </div>
+        }
+
+        <!-- Action Buttons -->
+
+        <div class="d-flex flex-wrap gap-3">
+
+            @if (approved)
+            {
+                <a asp-controller="@(isSeller ? "Owner" : "Home")"
+                   asp-action="Index"
+                   class="btn lagilap-btn-primary rounded-pill px-4 py-2">
+
+                    Go to Dashboard &rarr;
+
+                </a>
+            }
+            else if ((rejected || request == null) && !isSeller)
+            {
+                <a asp-controller="Verification"
+                   asp-action="Upload"
+                   class="btn lagilap-btn-primary rounded-pill px-4 py-2">
+
+                    @(rejected
+                        ? "Resubmit Application"
+                        : "Submit Application")
+
+                </a>
+            }
+
+            <a asp-controller="Stalls"
+               asp-action="Index"
+               class="btn rounded-pill px-4 py-2"
+               style="background:#F6F4E9;
+                      border:1px solid #DEC0BE;">
+
+                @(approved
+                    ? "Browse Lagoon Stalls"
+                    : "Continue Browsing as Guest")
+
+            </a>
+
+            <a asp-controller="Account"
+               asp-action="Verification"
+               class="btn rounded-pill px-4 py-2"
+               style="background:#F6F4E9;
+                      border:1px solid #DEC0BE;">
+
+                Refresh Status
+
+            </a>
+
+        </div>
+
+    </section>
+
+</div>

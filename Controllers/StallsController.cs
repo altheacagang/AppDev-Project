@@ -1,11 +1,13 @@
-﻿using LaGilap.Data;
+﻿
+using System.Security.Claims;
+using LaGilap.Data;
+using LaGilap.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace LaGilap.Controllers
 {
-    // Public pages: guests can browse without logging in (FR-014)
     [AllowAnonymous]
     public class StallsController : Controller
     {
@@ -16,7 +18,7 @@ namespace LaGilap.Controllers
             _context = context;
         }
 
-        // Directory + optional search by stall name (FR-007, FR-009)
+        // Food stall directory
         public async Task<IActionResult> Index(string? search)
         {
             var query = _context.Stalls
@@ -26,15 +28,21 @@ namespace LaGilap.Controllers
                 .Where(s => s.IsActive);
 
             if (!string.IsNullOrWhiteSpace(search))
-                query = query.Where(s => s.StallName.Contains(search));
+            {
+                query = query.Where(s =>
+                    s.StallName.Contains(search));
+            }
 
             ViewData["Search"] = search;
 
-            var stalls = await query.OrderBy(s => s.StallId).ToListAsync();
+            var stalls = await query
+                .OrderBy(s => s.StallId)
+                .ToListAsync();
+
             return View(stalls);
         }
 
-        // Stall details: info, menu, prices, reviews (FR-008)
+        // Stall details and menu
         public async Task<IActionResult> Details(int? id)
         {
             if (id == null)
@@ -45,10 +53,46 @@ namespace LaGilap.Controllers
                 .Include(s => s.Products)
                     .ThenInclude(p => p.Category)
                 .Include(s => s.Reviews)
-                .FirstOrDefaultAsync(s => s.StallId == id.Value && s.IsActive);
+                .FirstOrDefaultAsync(s =>
+                    s.StallId == id.Value &&
+                    s.IsActive);
 
             if (stall == null)
                 return RedirectToAction(nameof(Index));
+
+            bool canOrder = false;
+
+            string verificationStatus = "Guest";
+
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                verificationStatus = "Not Eligible";
+
+                if (User.IsInRole("Student"))
+                {
+                    var userId = User.FindFirstValue(
+                        ClaimTypes.NameIdentifier);
+
+                    var latestRequest =
+                        await _context.StudentVerifications
+                            .AsNoTracking()
+                            .Where(v => v.UserId == userId)
+                            .OrderByDescending(v => v.SubmittedAt)
+                            .ThenByDescending(v => v.VerificationId)
+                            .FirstOrDefaultAsync();
+
+                    verificationStatus =
+                        latestRequest?.Status.ToString()
+                        ?? "Not Submitted";
+
+                    canOrder =
+                        latestRequest?.Status ==
+                        VerificationStatus.Approved;
+                }
+            }
+
+            ViewBag.CanOrder = canOrder;
+            ViewBag.VerificationStatus = verificationStatus;
 
             return View(stall);
         }
