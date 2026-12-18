@@ -429,26 +429,31 @@ namespace LaGilap.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> UpdateMapPin(
-            decimal? Latitude,
-            decimal? Longitude)
+        public async Task<IActionResult> UpdateMapPin(int? x, int? y)
         {
             var stall = await GetOrCreateCurrentOwnerStallAsync();
 
             // Numbered stalls use their fixed physical map slots.
-            if (stall.StallNumber.HasValue)
+            if (!stall.IsStudentLatag)
             {
-                TempData["Error"] = "Your assigned stall has a fixed map location.";
+                TempData["Error"] =
+                    "Only Student Latag sellers can pin a location. Food stalls use their assigned stall number.";
                 return RedirectToAction(nameof(Index));
             }
 
-            stall.Latitude = Latitude ?? stall.Latitude;
-            stall.Longitude = Longitude ?? stall.Longitude;
+            if (x is null || y is null)
+            {
+                TempData["Error"] = "Please click a spot on the Lagoon map first.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            stall.Longitude = LagoonPins.ToLongitude(x.Value);
+            stall.Latitude = LagoonPins.ToLatitude(y.Value);
 
             await _context.SaveChangesAsync();
 
             TempData["StatusMessage"] =
-                $@"Updated map pin coordinates ({stall.Latitude}, {stall.Longitude}).";
+                "Your Latag location is saved and now appears on the Lagoon Map.";
 
             return RedirectToAction(nameof(Index));
         }

@@ -4,7 +4,10 @@
     Layout = "_Layout";
     ViewData["Title"] = "Lagoon Map — LAGILAP";
 
-    var stallList = Model?.ToList() ?? new List<LaGilap.Models.Stall>();
+    // A Student Latag appears on the map after the seller pins a location
+    var stallList = (Model ?? Enumerable.Empty<LaGilap.Models.Stall>())
+        .Where(s => !s.IsStudentLatag || LaGilap.Services.LagoonPins.IsPinned(s))
+        .ToList();
 
     var pinDtos = stallList.Select(s =>
     {
@@ -18,30 +21,23 @@
         var openText = s.OpenTime.HasValue ? DateTime.Today.Add(s.OpenTime.Value).ToString("h:mm tt") : "8:00 AM";
         var closeText = s.CloseTime.HasValue ? DateTime.Today.Add(s.CloseTime.Value).ToString("h:mm tt") : "6:00 PM";
 
-        var lat = s.Latitude ?? 14.5973m;
-        var lng = s.Longitude ?? 121.0101m;
-
-        var xPct = (int)Math.Clamp(Math.Round(((lng - 121.0090m) / 0.0040m) * 100m), 8m, 92m);
-        var yPct = (int)Math.Clamp(Math.Round(((lat - 14.5960m) / 0.0040m) * 100m), 15m, 96m);
-
-        var isLatag = (s.Latags != null && s.Latags.Any()) ||
-                      (!string.IsNullOrWhiteSpace(s.Landmark) && s.Landmark.Contains("Latag", StringComparison.OrdinalIgnoreCase));
+        var isLatag = s.IsStudentLatag;
 
         return new
         {
             slotKey = $"db-{s.StallId}",
             id = s.StallId,
-            stallNumber = isLatag ? (int?)null : s.StallId,
-            code = isLatag ? "SL" : $"{s.StallId:00}",
+            stallNumber = s.StallNumber,
+            code = isLatag ? "SL" : $"{s.StallNumber:00}",
             type = isLatag ? "latag" : "stall",
-            zone = isLatag ? "STUDENT LATAG" : $"LAGOON · STALL #{s.StallId:00}",
+            zone = isLatag ? "STUDENT LATAG" : $"LAGOON · STALL #{s.StallNumber:00}",
             name = s.StallName,
             status = isLatag ? "Student Latag" : "Registered",
             desc = string.IsNullOrWhiteSpace(s.Description) ? "PUP Lagoon seller." : s.Description,
             price = priceText,
             hours = $"{openText} – {closeText}",
-            x = xPct,
-            y = yPct,
+            x = LaGilap.Services.LagoonPins.X(s),
+            y = LaGilap.Services.LagoonPins.Y(s),
             isDb = true
         };
     }).ToList();
@@ -256,6 +252,7 @@
 </div>
 
 @section Scripts {
+    <script src="~/js/lagoon-slots.js" asp-append-version="true"></script>
     <script>
         (function() {
             const canvas = document.getElementById('lagoon-map-canvas');
@@ -320,60 +317,8 @@
                 };
             }
 
-            // All fixed stall slots from MAP.jpg (17 at 70/46, N/A at 61/87, two 23 slots at 58/93 & 56/94)
-            const fixedStallSlots = [
-                { slotKey: 'slot-01a', code: '1', x: 25, y: 14 },
-                { slotKey: 'slot-01b', code: '1', x: 27, y: 16 },
-                { slotKey: 'slot-02a', code: '2', x: 29, y: 17 },
-                { slotKey: 'slot-02b', code: '2', x: 31, y: 18 },
-                { slotKey: 'slot-03a', code: '3', x: 33, y: 18 },
-                { slotKey: 'slot-03b', code: '3', x: 35, y: 18 },
-                { slotKey: 'slot-04a', code: '4', x: 37, y: 18 },
-                { slotKey: 'slot-04b', code: '4', x: 39, y: 17 },
-                { slotKey: 'slot-05a', code: '5', x: 41, y: 16 },
-                { slotKey: 'slot-05b', code: '5', x: 43, y: 15 },
-                { slotKey: 'slot-06a', code: '6', x: 45, y: 14 },
-                { slotKey: 'slot-06b', code: '6', x: 47, y: 13 },
-                { slotKey: 'slot-07a', code: '7', x: 49, y: 12 },
-                { slotKey: 'slot-07b', code: '7', x: 51, y: 11 },
-                { slotKey: 'slot-08', code: '8', x: 53, y: 11 },
-                { slotKey: 'slot-09a', code: '9', x: 56, y: 16 },
-                { slotKey: 'slot-09b', code: '9', x: 58, y: 18 },
-                { slotKey: 'slot-10a', code: '10', x: 59, y: 20 },
-                { slotKey: 'slot-10b', code: '10', x: 61, y: 22 },
-                { slotKey: 'slot-11a', code: '11', x: 62, y: 24 },
-                { slotKey: 'slot-12', code: '12', x: 64, y: 26 },
-                { slotKey: 'slot-13a', code: '13', x: 66, y: 30 },
-                { slotKey: 'slot-13b', code: '13', x: 68, y: 32 },
-                { slotKey: 'slot-14a', code: '14', x: 69, y: 34 },
-                { slotKey: 'slot-14b', code: '14', x: 70, y: 36 },
-                { slotKey: 'slot-15a', code: '15', x: 70, y: 38 },
-                { slotKey: 'slot-15b', code: '15', x: 70, y: 40 },
-                { slotKey: 'slot-16a', code: '16', x: 70, y: 42 },
-                { slotKey: 'slot-16b', code: '16', x: 70, y: 44 },
-                { slotKey: 'slot-17', code: '17', x: 70, y: 46 },
-                { slotKey: 'slot-18a', code: '18', x: 67, y: 62 },
-                { slotKey: 'slot-18b', code: '18', x: 67, y: 64 },
-                { slotKey: 'slot-19a', code: '19', x: 66, y: 67 },
-                { slotKey: 'slot-19b', code: '19', x: 66, y: 69 },
-                { slotKey: 'slot-20a', code: '20', x: 65, y: 71 },
-                { slotKey: 'slot-20b', code: '20', x: 65, y: 74 },
-                { slotKey: 'slot-21a', code: '21', x: 64, y: 76 },
-                { slotKey: 'slot-21b', code: '21', x: 64, y: 79 },
-                { slotKey: 'slot-22a', code: '22', x: 63, y: 81 },
-                { slotKey: 'slot-22b', code: '22', x: 62, y: 84 },
-                { slotKey: 'slot-na-61-87', code: 'N/A', x: 61, y: 87, isNa: true },
-                { slotKey: 'slot-23', code: '23', x: 58, y: 93 },
-                { slotKey: 'slot-23b', code: '23', x: 56, y: 94 },
-                { slotKey: 'slot-24a', code: '24', x: 54, y: 95 },
-                { slotKey: 'slot-24b', code: '24', x: 52, y: 96 },
-                { slotKey: 'slot-25a', code: '25', x: 50, y: 96 },
-                { slotKey: 'slot-25b', code: '25', x: 48, y: 96 },
-                { slotKey: 'slot-26a', code: '26', x: 46, y: 96 },
-                { slotKey: 'slot-26b', code: '26', x: 44, y: 96 },
-                { slotKey: 'slot-27a', code: '27', x: 41, y: 93 },
-                { slotKey: 'slot-27b', code: '27', x: 39, y: 92 }
-            ].map(function(slot) {
+            // Fixed stall slots are shared with the seller map (lagoon-slots.js)
+            const fixedStallSlots = window.lagoonStallSlots.map(function(slot) {
                 if (slot.isNa) {
                     return {
                         slotKey: slot.slotKey,

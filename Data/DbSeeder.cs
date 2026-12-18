@@ -1,5 +1,6 @@
 using LaGilap.Models;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace LaGilap.Data
 {
@@ -62,6 +63,20 @@ namespace LaGilap.Data
             {
                 await userManager.AddToRoleAsync(admin, "Admin");
             }
+
+            // Student sellers who registered before the IsStudentLatag column
+            // was added. Only student sellers submit a Student ID.
+            var db = serviceProvider
+                .GetRequiredService<ApplicationDbContext>();
+
+            await db.Stalls
+                .Where(s =>
+                    !s.IsStudentLatag &&
+                    s.StallNumber == null &&
+                    db.StudentVerifications.Any(v =>
+                        v.UserId == s.OwnerId))
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(s => s.IsStudentLatag, true));
         }
     }
 }
