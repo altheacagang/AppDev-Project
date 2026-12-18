@@ -4,15 +4,6 @@
     Layout = "_Layout";
     ViewData["Title"] = "Lagoon Map — LAGILAP";
 
-    var isAuthenticated = User.Identity?.IsAuthenticated == true;
-    var isOwner = isAuthenticated && User.IsInRole("Owner");
-    var isAdmin = isAuthenticated && User.IsInRole("Admin");
-    var isLatagSeller = isAuthenticated && (
-        User.IsInRole("LatagSeller") ||
-        (ViewBag.IsLatagSeller as bool? ?? false)
-    );
-    var canDropPin = isOwner || isAdmin || isLatagSeller;
-
     var stallList = Model?.ToList() ?? new List<LaGilap.Models.Stall>();
 
     var pinDtos = stallList.Select(s =>
@@ -59,7 +50,8 @@
 
 <style>
     .lagoon-viewport {
-        height: 520px;
+        width: 100%;
+        height: auto;
         background: #e9e6d8;
         border: 2px solid var(--lagilap-border);
         overflow: hidden;
@@ -74,10 +66,6 @@
 
         .lagoon-viewport.is-dragging {
             cursor: grabbing;
-        }
-
-        .lagoon-viewport.is-placing {
-            cursor: crosshair;
         }
 
     .lagoon-stage {
@@ -149,7 +137,7 @@
 </style>
 
 <div class="d-flex flex-column gap-4">
-    <!-- Header, Legend & Pin Placement Toggle -->
+    <!-- Header & Legend -->
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3">
         <div>
             <h1 class="font-display h2 m-0" style="color: var(--lagilap-maroon);">Lagoon Map</h1>
@@ -167,15 +155,6 @@
                 <span class="rounded-circle d-inline-block" style="width: 12px; height: 12px; background: var(--lagilap-gold);"></span>
                 <span class="small" style="color: var(--lagilap-muted);">Student Latag</span>
             </div>
-
-            @if (canDropPin)
-            {
-                <button type="button" id="toggle-pin-mode-btn"
-                        class="btn btn-sm rounded-pill px-3 fw-semibold"
-                        style="background: var(--lagilap-cream-soft); border: 1px solid var(--lagilap-border); color: var(--lagilap-maroon);">
-                    + Drop New Pin: OFF
-                </button>
-            }
         </div>
     </div>
 
@@ -235,7 +214,7 @@
                 </div>
 
                 <p id="preview-desc" class="small mb-0" style="color: var(--lagilap-muted);">
-                    Click any fixed stall button on the map to inspect its placement, menu, and operating hours.
+                    Click any stall button on the map to inspect its placement, menu, and operating hours.
                 </p>
 
                 <div class="p-3 rounded-4 d-flex flex-column gap-2" style="background: var(--lagilap-cream-soft);">
@@ -271,13 +250,10 @@
 @section Scripts {
     <script>
         (function() {
-            const canDropPin = @canDropPin.ToString().ToLowerInvariant();
             const canvas = document.getElementById('lagoon-map-canvas');
             const stage = document.getElementById('map-stage');
             const pinsLayer = document.getElementById('map-pins-layer');
             const toolbar = document.getElementById('map-toolbar');
-            const toggleBtn = document.getElementById('toggle-pin-mode-btn');
-            const modeHint = document.getElementById('map-mode-hint');
             const hoverCoords = document.getElementById('map-hover-coords');
 
             const previewZone = document.getElementById('preview-zone');
@@ -294,13 +270,22 @@
             let panX = 0;
             let panY = 0;
             let isDragging = false;
-            let didDrag = false;
             let dragStartX = 0;
             let dragStartY = 0;
-            let placeMode = false;
-            let customCount = 1;
+
+            function clampPan() {
+                const viewW = canvas.clientWidth;
+                const viewH = canvas.clientHeight;
+                const maxPanX = Math.max(0, (viewW * scale - viewW) / 2);
+                const maxPanY = Math.max(0, (viewH * scale - viewH) / 2);
+
+                panX = Math.max(-maxPanX, Math.min(maxPanX, panX));
+                panY = Math.max(-maxPanY, Math.min(maxPanY, panY));
+            }
 
             function applyTransform() {
+                scale = Math.max(1, Math.min(3.5, scale));
+                clampPan();
                 stage.style.setProperty('--map-rotate', rotation + 'deg');
                 stage.style.transform = `translate(${panX}px, ${panY}px) scale(${scale}) rotate(${rotation}deg)`;
             }
@@ -452,11 +437,11 @@
             toolbar.addEventListener('click', function(e) { e.stopPropagation(); });
 
             document.getElementById('btn-zoom-in').addEventListener('click', function() {
-                scale = Math.min(3.5, +(scale + 0.25).toFixed(2));
+                scale = +(scale + 0.25).toFixed(2);
                 applyTransform();
             });
             document.getElementById('btn-zoom-out').addEventListener('click', function() {
-                scale = Math.max(0.75, +(scale - 0.25).toFixed(2));
+                scale = +(scale - 0.25).toFixed(2);
                 applyTransform();
             });
             document.getElementById('btn-rot-left').addEventListener('click', function() {
@@ -478,14 +463,13 @@
             canvas.addEventListener('wheel', function(e) {
                 e.preventDefault();
                 const delta = e.deltaY < 0 ? 0.15 : -0.15;
-                scale = Math.max(0.75, Math.min(3.5, +(scale + delta).toFixed(2)));
+                scale = +(scale + delta).toFixed(2);
                 applyTransform();
             }, { passive: false });
 
             canvas.addEventListener('pointerdown', function(e) {
-                if (placeMode || e.target.closest('.lagoon-pin')) return;
+                if (e.target.closest('.lagoon-pin')) return;
                 isDragging = true;
-                didDrag = false;
                 dragStartX = e.clientX - panX;
                 dragStartY = e.clientY - panY;
                 canvas.classList.add('is-dragging');
@@ -497,7 +481,6 @@
                 hoverCoords.textContent = `X: ${pos.x}% · Y: ${pos.y}%`;
 
                 if (!isDragging) return;
-                didDrag = true;
                 panX = e.clientX - dragStartX;
                 panY = e.clientY - dragStartY;
                 applyTransform();
@@ -511,49 +494,6 @@
                     canvas.releasePointerCapture(e.pointerId);
                 }
             });
-
-            if (canDropPin && toggleBtn) {
-                toggleBtn.addEventListener('click', function() {
-                    placeMode = !placeMode;
-                    if (placeMode) {
-                        toggleBtn.textContent = '+ Drop New Pin: ON';
-                        toggleBtn.style.background = 'var(--lagilap-maroon)';
-                        toggleBtn.style.color = '#ffffff';
-                        canvas.classList.add('is-placing');
-                        modeHint.textContent = 'Click anywhere on the map to place a test pin.';
-                    } else {
-                        toggleBtn.textContent = '+ Drop New Pin: OFF';
-                        toggleBtn.style.background = 'var(--lagilap-cream-soft)';
-                        toggleBtn.style.color = 'var(--lagilap-maroon)';
-                        canvas.classList.remove('is-placing');
-                        modeHint.textContent = 'Drag to pan · Scroll to zoom · Click a pin to view stall info.';
-                    }
-                });
-
-                canvas.addEventListener('click', function(e) {
-                    if (!placeMode || didDrag) return;
-                    const pos = getStagePercent(e.clientX, e.clientY);
-
-                    const newPin = {
-                        slotKey: 'custom-' + customCount,
-                        id: 100 + customCount,
-                        code: 'P' + customCount,
-                        type: 'stall',
-                        zone: `CUSTOM PIN #${customCount} · LAGOON`,
-                        name: `New Stall Pin #${customCount}`,
-                        status: 'Open',
-                        desc: 'Newly placed map pin ready to link to a Lagoon food stall or Latag.',
-                        price: '₱30.00 – ₱80.00',
-                        hours: '8:00 AM – 5:00 PM',
-                        x: pos.x,
-                        y: pos.y,
-                        isDb: false
-                    };
-                    customCount++;
-                    pins.push(newPin);
-                    selectPin(newPin);
-                });
-            }
 
             applyTransform();
             if (pins.length > 0) {
