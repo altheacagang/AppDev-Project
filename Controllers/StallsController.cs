@@ -42,6 +42,20 @@ namespace LaGilap.Controllers
             return View(stalls);
         }
 
+        // Mask the reviewer's name
+        private static string MaskName(string name)
+        {
+            return string.Join(" ",
+                name.Trim()
+                    .ToUpperInvariant()
+                    .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(word => word.Length <= 2
+                        ? new string('*', word.Length)
+                        : word[0] +
+                          new string('*', word.Length - 2) +
+                          word[^1]));
+        }
+
         // Stall details and menu
         public async Task<IActionResult> Details(int? id)
         {
@@ -90,6 +104,54 @@ namespace LaGilap.Controllers
                         VerificationStatus.Approved;
                 }
             }
+
+            // FR-012 and FR-013: Reviews and Ratings
+
+            var reviewNames = await _context.Reviews
+                .AsNoTracking()
+                .Where(r => r.StallId == stall.StallId)
+                .Select(r => new
+                {
+                    r.ReviewId,
+                    r.IsAnonymous,
+                    FullName = r.Student != null
+                        ? r.Student.FullName
+                        : "Student"
+                })
+                .ToListAsync();
+
+            var reviewerNames = reviewNames.ToDictionary(
+                r => r.ReviewId,
+                r =>
+                {
+                    var name = string.IsNullOrWhiteSpace(r.FullName)
+                        ? "Student"
+                        : r.FullName.Trim();
+
+                    return r.IsAnonymous
+                        ? MaskName(name)
+                        : name.ToUpperInvariant();
+                });
+
+            // Calculate average rating
+            var averageRating = stall.Reviews.Any()
+                ? stall.Reviews.Average(r => r.Rating)
+                : 0.0;
+
+            // Count all reviews
+            var totalReviews = stall.Reviews.Count();
+
+            // Count ratings from 1 to 5 stars
+            var ratingBreakdown = Enumerable.Range(1, 5)
+                .ToDictionary(
+                    rating => rating,
+                    rating => stall.Reviews.Count(
+                        r => r.Rating == rating));
+
+            ViewBag.ReviewerNames = reviewerNames;
+            ViewBag.AverageRating = averageRating;
+            ViewBag.TotalReviews = totalReviews;
+            ViewBag.RatingBreakdown = ratingBreakdown;
 
             ViewBag.CanOrder = canOrder;
             ViewBag.VerificationStatus = verificationStatus;

@@ -1,5 +1,7 @@
+
 @using LaGilap.Models
 @model IEnumerable<Order>
+
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Pickup Cart & Orders — LAGILAP";
@@ -11,16 +13,19 @@
 }
 
 <div class="py-4 d-flex flex-column gap-4">
+
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
         <div>
             <h1 class="font-display m-0"
                 style="color: var(--lagilap-maroon, #74121D); font-size: clamp(26px, 3vw, 36px);">
                 Pickup Cart &amp; Orders
             </h1>
+
             <p class="m-0 small" style="color: var(--lagilap-muted, #574241);">
                 Review your selected Lagoon food items and submit your pickup order to the stall.
             </p>
         </div>
+
         <a asp-controller="Stalls" asp-action="Index"
            class="btn btn-sm rounded-pill px-3 py-2 fw-semibold text-decoration-none"
            style="background: #FFFDF9; border: 1px solid var(--lagilap-border, #DEC0BE); color: var(--lagilap-maroon, #74121D);">
@@ -52,21 +57,33 @@
 
             <section class="bg-white rounded-4 p-4 shadow-sm"
                      style="border: 1px solid var(--lagilap-border, #DEC0BE);">
+
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-3 mb-3"
                      style="border-bottom: 1px solid var(--lagilap-border, #DEC0BE);">
+
                     <div>
-                        <span class="small fw-semibold text-uppercase" style="color: var(--lagilap-muted, #574241);">Stall Order</span>
-                        <h2 class="h5 fw-bold m-0" style="color: var(--lagilap-maroon, #74121D);">
+                        <span class="small fw-semibold text-uppercase"
+                              style="color: var(--lagilap-muted, #574241);">
+                            Stall Order
+                        </span>
+
+                        <h2 class="h5 fw-bold m-0"
+                            style="color: var(--lagilap-maroon, #74121D);">
                             @(order.Stall?.StallName ?? $"Stall #{order.StallId}")
                         </h2>
                     </div>
-                    <span class="badge rounded-pill px-3 py-2" style="background: #FFEED8; color: #7C5800;">
+
+                    <span class="badge rounded-pill px-3 py-2"
+                          style="background: #FFEED8; color: #7C5800;">
                         Pending Checkout
                     </span>
+
                 </div>
 
                 <div class="table-responsive mb-3">
+
                     <table class="table align-middle mb-0" style="font-size: 14px;">
+
                         <thead>
                             <tr style="color: var(--lagilap-muted, #574241);">
                                 <th>Item</th>
@@ -76,82 +93,159 @@
                                 <th class="text-end">Action</th>
                             </tr>
                         </thead>
+
                         <tbody>
+
                             @foreach (var item in order.Items)
                             {
                                 <tr>
-                                    <td class="fw-semibold">@(item.Product?.ProductName ?? $"Product #{item.ProductId}")</td>
-                                    <td>&#8369;@item.UnitPrice.ToString("0.00")</td>
+
+                                    <td class="fw-semibold">
+                                        @(item.Product?.ProductName ?? $"Product #{item.ProductId}")
+                                    </td>
+
                                     <td>
-                                        <form asp-controller="Cart" asp-action="UpdateQuantity" method="post" class="d-flex align-items-center gap-1 m-0">
+                                        &#8369;@item.UnitPrice.ToString("0.00")
+                                    </td>
+
+                                    <td>
+
+                                        <form asp-controller="Cart"
+                                              asp-action="UpdateQuantity"
+                                              method="post"
+                                              class="d-flex align-items-center gap-1 m-0">
+
                                             @Html.AntiForgeryToken()
-                                            <input type="hidden" name="orderItemId" value="@item.OrderItemId" />
-                                            <input type="number" name="quantity" value="@item.Quantity" min="1" max="100"
+
+                                            <input type="hidden"
+                                                   name="orderItemId"
+                                                   value="@item.OrderItemId" />
+
+                                            <input type="number"
+                                                   name="quantity"
+                                                   value="@item.Quantity"
+                                                   min="1"
+                                                   max="100"
                                                    class="form-control form-control-sm text-center rounded-3"
-                                                   style="width: 65px;" aria-label="Quantity" />
-                                            <button type="submit" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0" style="font-size: 12px;">
+                                                   style="width: 65px;"
+                                                   aria-label="Quantity" />
+
+                                            <button type="submit"
+                                                    class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0"
+                                                    style="font-size: 12px;">
                                                 Update
                                             </button>
+
                                         </form>
+
                                     </td>
-                                    <td class="fw-semibold">&#8369;@((item.Quantity * item.UnitPrice).ToString("0.00"))</td>
+
+                                    <td class="fw-semibold">
+                                        &#8369;@((item.Quantity * item.UnitPrice).ToString("0.00"))
+                                    </td>
+
                                     <td class="text-end">
-                                        <form asp-controller="Cart" asp-action="RemoveItem" method="post" class="d-inline m-0">
+
+                                        <form asp-controller="Cart"
+                                              asp-action="RemoveItem"
+                                              method="post"
+                                              class="d-inline m-0">
+
                                             @Html.AntiForgeryToken()
-                                            <input type="hidden" name="orderItemId" value="@item.OrderItemId" />
-                                            <button type="submit" class="btn btn-sm btn-link text-decoration-none p-0"
+
+                                            <input type="hidden"
+                                                   name="orderItemId"
+                                                   value="@item.OrderItemId" />
+
+                                            <button type="submit"
+                                                    class="btn btn-sm btn-link text-decoration-none p-0"
                                                     style="color: var(--lagilap-maroon, #74121D);">
                                                 Remove
                                             </button>
+
                                         </form>
+
                                     </td>
+
                                 </tr>
                             }
+
                         </tbody>
+
                     </table>
+
                 </div>
 
-                <form asp-controller="Cart" asp-action="Checkout" method="post"
+                <form asp-controller="Cart"
+                      asp-action="Checkout"
+                      method="post"
                       class="d-flex flex-wrap align-items-end justify-content-between gap-3 pt-3"
                       style="border-top: 1px solid var(--lagilap-border, #DEC0BE);">
+
                     @Html.AntiForgeryToken()
-                    <input type="hidden" name="orderId" value="@order.OrderId" />
+
+                    <input type="hidden"
+                           name="orderId"
+                           value="@order.OrderId" />
 
                     <div>
-                        <label for="pickupTime-@order.OrderId" class="form-label small fw-semibold mb-1">
+
+                        <label for="pickupTime-@order.OrderId"
+                               class="form-label small fw-semibold mb-1">
                             Pickup Time
                         </label>
+
                         @if (slots.Any())
                         {
-                            <select id="pickupTime-@order.OrderId" name="pickupTime"
-                                    class="form-select form-select-sm rounded-3" style="max-width: 220px;">
+                            <select id="pickupTime-@order.OrderId"
+                                    name="pickupTime"
+                                    class="form-select form-select-sm rounded-3"
+                                    style="max-width: 220px;">
+
                                 @foreach (var slot in slots)
                                 {
                                     <option value="@(slot.ToString("yyyy-MM-dd'T'HH:mm"))">
                                         @(slot.Date == now.Date ? "Today" : "Tomorrow"), @slot.ToString("h:mm tt")
                                     </option>
                                 }
+
                             </select>
                         }
                         else
                         {
-                            <div class="small text-danger">This stall has no pickup times available right now.</div>
+                            <div class="small text-danger">
+                                This stall has no pickup times available right now.
+                            </div>
                         }
+
                     </div>
 
                     <div class="d-flex align-items-center gap-3">
+
                         <div class="text-end">
-                            <div class="small" style="color: var(--lagilap-muted, #574241);">Total Pickup Amount</div>
-                            <div class="h5 fw-bold m-0" style="color: var(--lagilap-maroon, #74121D);">
+
+                            <div class="small"
+                                 style="color: var(--lagilap-muted, #574241);">
+                                Total Pickup Amount
+                            </div>
+
+                            <div class="h5 fw-bold m-0"
+                                 style="color: var(--lagilap-maroon, #74121D);">
                                 &#8369;@order.TotalAmount.ToString("0.00")
                             </div>
+
                         </div>
-                        <button type="submit" class="btn lagilap-btn-primary rounded-pill px-4 py-2 fw-semibold"
+
+                        <button type="submit"
+                                class="btn lagilap-btn-primary rounded-pill px-4 py-2 fw-semibold"
                                 disabled="@(!slots.Any())">
                             Place Pickup Order &rarr;
                         </button>
+
                     </div>
+
                 </form>
+
             </section>
         }
     }
@@ -159,7 +253,18 @@
     {
         <section class="bg-white rounded-4 p-4 text-center shadow-sm"
                  style="border: 1px solid var(--lagilap-border, #DEC0BE); color: var(--lagilap-muted, #574241);">
-            Your pickup cart is currently empty. Browse <a asp-controller="Stalls" asp-action="Index" class="fw-semibold" style="color: var(--lagilap-maroon, #74121D);">Food Stalls</a> to add an item.
+
+            Your pickup cart is currently empty. Browse
+
+            <a asp-controller="Stalls"
+               asp-action="Index"
+               class="fw-semibold"
+               style="color: var(--lagilap-maroon, #74121D);">
+                Food Stalls
+            </a>
+
+            to add an item.
+
         </section>
     }
 
@@ -167,13 +272,20 @@
     {
         <section class="bg-white rounded-4 p-4 shadow-sm"
                  style="border: 1px solid var(--lagilap-border, #DEC0BE);">
-            <h2 class="h6 fw-bold mb-3" style="color: var(--lagilap-maroon, #74121D);">
+
+            <h2 class="h6 fw-bold mb-3"
+                style="color: var(--lagilap-maroon, #74121D);">
                 Recent Submitted Orders
             </h2>
+
             <div class="d-flex flex-column gap-2">
+
                 @foreach (var ord in activeOrders)
                 {
-                    var itemSummary = string.Join(", ", ord.Items.Select(i => $"{i.Quantity}x {i.Product?.ProductName ?? "Item"}"));
+                    var itemSummary = string.Join(", ",
+                        ord.Items.Select(i =>
+                            $"{i.Quantity}x {i.Product?.ProductName ?? "Item"}"));
+
                     var statusText = ord.Status switch
                     {
                         OrderStatus.Confirmed => "Waiting for stall",
@@ -181,39 +293,123 @@
                         OrderStatus.NoShow => "No-show",
                         _ => ord.Status.ToString()
                     };
-                    var badgeStyle = ord.Status is OrderStatus.Cancelled or OrderStatus.Rejected or OrderStatus.NoShow
+
+                    var badgeStyle = ord.Status is
+                        OrderStatus.Cancelled or
+                        OrderStatus.Rejected or
+                        OrderStatus.NoShow
                         ? "background: #FFDAD6; color: #410002;"
                         : "background: #D9F5E5; color: #0D3D24;";
+
                     <div class="p-3 rounded-3 d-flex flex-wrap align-items-center justify-content-between gap-2"
                          style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE);">
+
                         <div>
-                            <div class="fw-bold small" style="color: var(--lagilap-maroon, #74121D);">
-                                Order #@ord.OrderId &middot; @(ord.Stall?.StallName ?? "Lagoon Stall")
+
+                            <div class="fw-bold small"
+                                 style="color: var(--lagilap-maroon, #74121D);">
+
+                                Order #@ord.OrderId &middot;
+                                @(ord.Stall?.StallName ?? "Lagoon Stall")
+
                             </div>
-                            <div class="small">@itemSummary &middot; <strong>&#8369;@ord.TotalAmount.ToString("0.00")</strong></div>
-                            <div class="small" style="color: var(--lagilap-muted, #574241);">
+
+                            <div class="small">
+
+                                @itemSummary &middot;
+
+                                <strong>
+                                    &#8369;@ord.TotalAmount.ToString("0.00")
+                                </strong>
+
+                            </div>
+
+                            <div class="small"
+                                 style="color: var(--lagilap-muted, #574241);">
+
                                 Pickup: @ord.PickupTime.ToString("MMM dd, h:mm tt")
+
                             </div>
+
                         </div>
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="badge rounded-pill px-3 py-1" style="@badgeStyle">
+
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+
+                            <span class="badge rounded-pill px-3 py-1"
+                                  style="@badgeStyle">
+
                                 @statusText
+
                             </span>
+
                             @if (ord.Status == OrderStatus.Confirmed)
                             {
-                                <form asp-controller="Cart" asp-action="Cancel" method="post" class="d-inline m-0"
+                                <form asp-controller="Cart"
+                                      asp-action="Cancel"
+                                      method="post"
+                                      class="d-inline m-0"
                                       onsubmit="return confirm('Cancel this order?');">
+
                                     @Html.AntiForgeryToken()
-                                    <input type="hidden" name="orderId" value="@ord.OrderId" />
-                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+
+                                    <input type="hidden"
+                                           name="orderId"
+                                           value="@ord.OrderId" />
+
+                                    <button type="submit"
+                                            class="btn btn-sm btn-outline-danger rounded-pill px-3">
+
                                         Cancel order
+
                                     </button>
+
                                 </form>
                             }
+
+                            @* FR-012 and FR-013: Reviews and Ratings *@
+
+                            @if (ord.Status == OrderStatus.Completed)
+                            {
+                                @if (ord.Review == null)
+                                {
+                                    <a asp-controller="Reviews"
+                                       asp-action="Create"
+                                       asp-route-orderId="@ord.OrderId"
+                                       class="btn btn-sm lagilap-btn-primary rounded-pill px-3 fw-semibold">
+
+                                        ★ Write a Review
+
+                                    </a>
+                                }
+                                else
+                                {
+                                    <div class="d-flex flex-column align-items-center">
+
+                                        <span style="color: #B8860B; font-size: 16px;">
+
+                                            @(new string('★', Math.Clamp(ord.Review.Rating, 0, 5)))
+                                            @(new string('☆', 5 - Math.Clamp(ord.Review.Rating, 0, 5)))
+
+                                        </span>
+
+                                        <span class="small text-success fw-semibold">
+
+                                            ✓ Already Reviewed
+
+                                        </span>
+
+                                    </div>
+                                }
+                            }
+
                         </div>
+
                     </div>
                 }
+
             </div>
+
         </section>
     }
+
 </div>

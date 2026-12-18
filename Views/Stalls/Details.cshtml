@@ -1,3 +1,4 @@
+
 @model LaGilap.Models.Stall
 
 @{
@@ -22,6 +23,33 @@
     bool isStudent = User.IsInRole("Student");
 
     var cartMessage = TempData["CartMessage"] as string;
+
+    // Reviews and Ratings
+
+    var reviews = Model.Reviews?
+        .OrderByDescending(r => r.CreatedAt)
+        .ToList()
+        ?? new List<LaGilap.Models.Review>();
+
+    var reviewerNames =
+        ViewBag.ReviewerNames as Dictionary<int, string>
+        ?? new Dictionary<int, string>();
+
+    double averageRating =
+        ViewBag.AverageRating is double average
+        ? average : 0.0;
+
+    int totalReviews = reviews.Count;
+
+    var ratingBreakdown =
+        ViewBag.RatingBreakdown as Dictionary<int, int>
+        ?? new Dictionary<int, int>();
+
+    int roundedRating = Math.Clamp(
+        (int)Math.Round(averageRating,
+            MidpointRounding.AwayFromZero), 0, 5);
+
+    var successMessage = TempData["Success"] as string;
 }
 
 <div class="py-4 d-flex flex-column gap-4">
@@ -29,7 +57,6 @@
     <!-- Back Button -->
 
     <div>
-
         <a asp-controller="Stalls"
            asp-action="Index"
            class="small fw-semibold text-decoration-none"
@@ -38,16 +65,34 @@
             &larr; Back to Food Stalls
 
         </a>
-
     </div>
+
+    <!-- Cart Success Message -->
 
     @if (!string.IsNullOrEmpty(cartMessage))
     {
         <div class="alert alert-success rounded-3 py-2 px-3 small m-0 d-flex align-items-center justify-content-between">
+
             <span>@cartMessage</span>
-            <a asp-controller="Cart" asp-action="Index" class="fw-bold text-decoration-none ms-3" style="color: #0D3D24;">
+
+            <a asp-controller="Cart"
+               asp-action="Index"
+               class="fw-bold text-decoration-none ms-3"
+               style="color:#0D3D24;">
+
                 View Cart &rarr;
+
             </a>
+
+        </div>
+    }
+
+    <!-- Review Success Message -->
+
+    @if (!string.IsNullOrWhiteSpace(successMessage))
+    {
+        <div class="alert alert-success rounded-3 m-0">
+            @successMessage
         </div>
     }
 
@@ -90,6 +135,42 @@
                     @Model.StallName
 
                 </h1>
+
+                <!-- Stall Rating Summary -->
+
+                <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+
+                    @if (totalReviews > 0)
+                    {
+                        <span style="color:#B8860B; font-size:20px;">
+
+                            @(new string('★', roundedRating))@(new string('☆', 5 - roundedRating))
+
+                        </span>
+
+                        <strong style="color:#74121D;">
+
+                            @averageRating.ToString("0.0") / 5
+
+                        </strong>
+
+                        <a href="#customer-reviews"
+                           class="small text-muted">
+
+                            (@totalReviews reviews)
+
+                        </a>
+                    }
+                    else
+                    {
+                        <span class="small text-muted">
+
+                            No ratings yet
+
+                        </span>
+                    }
+
+                </div>
 
                 @if (!string.IsNullOrWhiteSpace(Model.Description))
                 {
@@ -138,7 +219,9 @@
             @if (!isLoggedIn)
             {
                 <h5 class="fw-bold">
+
                     Student Account Required
+
                 </h5>
 
                 <p class="mb-3">
@@ -316,55 +399,145 @@
 
             </div>
 
+            <!-- Product Quantity Selection Modal -->
+
             @if (canOrder)
             {
                 foreach (var item in products.Where(p => p.IsAvailable))
                 {
-                    <!-- Choose a quantity before adding to the cart -->
-                    <div class="modal fade" id="productModal-@item.ProductId" tabindex="-1" aria-hidden="true">
+                    <div class="modal fade"
+                         id="productModal-@item.ProductId"
+                         tabindex="-1"
+                         aria-hidden="true">
+
                         <div class="modal-dialog modal-dialog-centered">
-                            <div class="modal-content rounded-4 border-0 shadow" style="overflow: hidden;">
+
+                            <div class="modal-content rounded-4 border-0 shadow"
+                                 style="overflow:hidden;">
+
                                 <div class="modal-header border-0 pb-1 px-4 pt-4">
+
                                     <div>
-                                        <span class="small fw-semibold text-uppercase text-muted">@Model.StallName</span>
-                                        <h5 class="modal-title fw-bold m-0" style="color: #74121D;">@item.ProductName</h5>
+
+                                        <span class="small fw-semibold text-uppercase text-muted">
+
+                                            @Model.StallName
+
+                                        </span>
+
+                                        <h5 class="modal-title fw-bold m-0"
+                                            style="color:#74121D;">
+
+                                            @item.ProductName
+
+                                        </h5>
+
                                     </div>
-                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+
+                                    <button type="button"
+                                            class="btn-close"
+                                            data-bs-dismiss="modal"
+                                            aria-label="Close">
+                                    </button>
+
                                 </div>
 
-                                <form asp-controller="Cart" asp-action="Add" method="post" class="m-0">
+                                <form asp-controller="Cart"
+                                      asp-action="Add"
+                                      method="post"
+                                      class="m-0">
+
                                     @Html.AntiForgeryToken()
-                                    <input type="hidden" name="productId" value="@item.ProductId" />
-                                    <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+
+                                    <input type="hidden"
+                                           name="productId"
+                                           value="@item.ProductId" />
+
+                                    <input type="hidden"
+                                           name="returnUrl"
+                                           value="@(Context.Request.Path + Context.Request.QueryString)" />
 
                                     <div class="modal-body px-4 py-3">
+
                                         <p class="small mb-3 text-muted">
+
                                             @(string.IsNullOrWhiteSpace(item.Description)
                                                 ? $"Freshly prepared for pickup at {Model.StallName}."
                                                 : item.Description)
+
                                         </p>
 
-                                        <div class="d-flex align-items-center justify-content-between pt-3" style="border-top: 1px solid #DEC0BE;">
-                                            <span class="fw-bold fs-5" style="color: #74121D;">&#8369;@item.Price.ToString("0.00")</span>
+                                        <div class="d-flex align-items-center justify-content-between pt-3"
+                                             style="border-top:1px solid #DEC0BE;">
 
-                                            <div class="input-group input-group-sm" style="width: 130px;">
-                                                <button type="button" class="btn btn-outline-secondary fw-bold" aria-label="Less"
-                                                        onclick="adjustModalQty(@item.ProductId, -1)">&minus;</button>
-                                                <input type="number" id="qty-@item.ProductId" name="quantity" value="1" min="1" max="100"
-                                                       class="form-control text-center fw-semibold" aria-label="Quantity" />
-                                                <button type="button" class="btn btn-outline-secondary fw-bold" aria-label="More"
-                                                        onclick="adjustModalQty(@item.ProductId, 1)">+</button>
+                                            <span class="fw-bold fs-5"
+                                                  style="color:#74121D;">
+
+                                                &#8369;@item.Price.ToString("0.00")
+
+                                            </span>
+
+                                            <div class="input-group input-group-sm"
+                                                 style="width:130px;">
+
+                                                <button type="button"
+                                                        class="btn btn-outline-secondary fw-bold"
+                                                        aria-label="Less"
+                                                        onclick="adjustModalQty(@item.ProductId, -1)">
+
+                                                    &minus;
+
+                                                </button>
+
+                                                <input type="number"
+                                                       id="qty-@item.ProductId"
+                                                       name="quantity"
+                                                       value="1"
+                                                       min="1"
+                                                       max="100"
+                                                       class="form-control text-center fw-semibold"
+                                                       aria-label="Quantity" />
+
+                                                <button type="button"
+                                                        class="btn btn-outline-secondary fw-bold"
+                                                        aria-label="More"
+                                                        onclick="adjustModalQty(@item.ProductId, 1)">
+
+                                                    +
+
+                                                </button>
+
                                             </div>
+
                                         </div>
+
                                     </div>
 
                                     <div class="modal-footer border-0 px-4 pb-4 pt-1">
-                                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
-                                        <button type="submit" class="btn lagilap-btn-primary rounded-pill px-4 fw-semibold flex-grow-1">Add to Cart</button>
+
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-secondary rounded-pill px-3"
+                                                data-bs-dismiss="modal">
+
+                                            Cancel
+
+                                        </button>
+
+                                        <button type="submit"
+                                                class="btn lagilap-btn-primary rounded-pill px-4 fw-semibold flex-grow-1">
+
+                                            Add to Cart
+
+                                        </button>
+
                                     </div>
+
                                 </form>
+
                             </div>
+
                         </div>
+
                     </div>
                 }
             }
@@ -381,13 +554,307 @@
 
     </section>
 
+    <!-- FR-012 and FR-013: Customer Reviews -->
+
+    <section id="customer-reviews"
+             class="bg-white rounded-4 p-4 p-md-5 shadow-sm"
+             style="border:1px solid #DEC0BE;">
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+
+            <div>
+
+                <span class="badge rounded-pill px-3 py-2 mb-2"
+                      style="background:#FFEDEC; color:#74121D;">
+
+                    VERIFIED REVIEWS
+
+                </span>
+
+                <h2 class="font-display mb-1"
+                    style="color:#74121D;">
+
+                    Customer Reviews
+
+                </h2>
+
+                <p class="small text-muted mb-0">
+
+                    Feedback from verified students
+                    who have completed their pickup orders.
+
+                </p>
+
+            </div>
+
+            @if (canOrder)
+            {
+                <a asp-controller="Cart"
+                   asp-action="Index"
+                   class="btn lagilap-btn-primary rounded-pill px-4 py-2 fw-semibold">
+
+                    ★ Review a Completed Order
+
+                </a>
+            }
+
+        </div>
+
+        @if (totalReviews > 0)
+        {
+            <!-- Rating Summary -->
+
+            <div class="rounded-4 p-4 mb-4"
+                 style="background:#F6F4E9;
+                        border:1px solid #DEC0BE;">
+
+                <div class="row align-items-center g-4">
+
+                    <div class="col-md-4 text-center">
+
+                        <div class="fw-bold"
+                             style="font-size:48px;
+                                    color:#74121D;">
+
+                            @averageRating.ToString("0.0")
+
+                        </div>
+
+                        <div style="font-size:26px;
+                                    color:#B8860B;">
+
+                            @(new string('★', roundedRating))@(new string('☆', 5 - roundedRating))
+
+                        </div>
+
+                        <div class="small text-muted">
+
+                            Based on @totalReviews
+                            @(totalReviews == 1 ? "review" : "reviews")
+
+                        </div>
+
+                    </div>
+
+                    <!-- Rating Breakdown -->
+
+                    <div class="col-md-8">
+
+                        @for (int star = 5; star >= 1; star--)
+                        {
+                            int count =
+                                ratingBreakdown.TryGetValue(star, out var value)
+                                ? value : 0;
+
+                            int percentage = totalReviews > 0
+                                ? (int)Math.Round(
+                                    count * 100.0 / totalReviews)
+                                : 0;
+
+                            <div class="d-flex align-items-center gap-3 mb-2">
+
+                                <span class="small fw-semibold"
+                                      style="min-width:30px;">
+
+                                    @star ★
+
+                                </span>
+
+                                <div class="progress flex-grow-1"
+                                     style="height:9px;
+                                            background:#E4DED5;">
+
+                                    <div class="progress-bar rounded-pill"
+                                         role="progressbar"
+                                         aria-label="@($"{star} star reviews")"
+                                         aria-valuenow="@percentage"
+                                         aria-valuemin="0"
+                                         aria-valuemax="100"
+                                         style="width:@(percentage)%; background:#B8860B;">
+
+                                    </div>
+
+                                </div>
+
+                                <span class="small text-muted"
+                                      style="min-width:25px;">
+
+                                    @count
+
+                                </span>
+
+                            </div>
+                        }
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- Individual Reviews -->
+
+            <div class="d-flex flex-column gap-3">
+
+                @foreach (var review in reviews)
+                {
+                    var displayName =
+                        reviewerNames.TryGetValue(
+                            review.ReviewId, out var name)
+                        ? name
+                        : "Verified Student";
+
+                    int rating = Math.Clamp(
+                        review.Rating, 0, 5);
+
+                    <article class="rounded-4 p-3 p-md-4"
+                             style="background:#FFFDF9;
+                                    border:1px solid #DEC0BE;">
+
+                        <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+
+                            <div class="d-flex align-items-center gap-3">
+
+                                <!-- Generic Reviewer Avatar -->
+
+                                <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold"
+                                     style="width:44px;
+                                            height:44px;
+                                            background:#FFEDEC;
+                                            color:#74121D;">
+
+                                    @(review.IsAnonymous
+                                        ? "?"
+                                        : displayName.Length > 0
+                                            ? displayName.Substring(0, 1)
+                                            : "S")
+
+                                </div>
+
+                                <div>
+
+                                    <!-- Public Display Name -->
+
+                                    <div class="fw-bold"
+                                         style="color:#74121D;">
+
+                                        @displayName
+
+                                    </div>
+
+                                    <span class="small fw-semibold"
+                                          style="color:#16803C;">
+
+                                        ✓ Verified Student
+
+                                    </span>
+
+                                    @if (review.IsAnonymous)
+                                    {
+                                        <span class="small text-muted">
+
+                                            &middot; Anonymous
+
+                                        </span>
+                                    }
+
+                                </div>
+
+                            </div>
+
+                            <div class="text-end">
+
+                                <div style="color:#B8860B;
+                                            font-size:19px;">
+
+                                    @(new string('★', rating))@(new string('☆', 5 - rating))
+
+                                </div>
+
+                                <div class="small text-muted">
+
+                                    @review.CreatedAt.AddHours(8).ToString("MMM dd, yyyy")
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        @if (!string.IsNullOrWhiteSpace(review.Comment))
+                        {
+                            <p class="mt-3 mb-0"
+                               style="white-space:pre-wrap;
+                                      overflow-wrap:anywhere;">@review.Comment</p>
+                        }
+                        else
+                        {
+                            <p class="small text-muted mt-3 mb-0">
+
+                                Rating only — no written comment.
+
+                            </p>
+                        }
+
+                    </article>
+                }
+
+            </div>
+        }
+        else
+        {
+            <!-- Empty Reviews State -->
+
+            <div class="rounded-4 p-5 text-center"
+                 style="background:#F6F4E9;
+                        border:1px solid #DEC0BE;">
+
+                <div style="font-size:36px;
+                            color:#B8860B;">
+
+                    ☆☆☆☆☆
+
+                </div>
+
+                <h5 class="fw-bold mt-2"
+                    style="color:#74121D;">
+
+                    No Reviews Yet
+
+                </h5>
+
+                <p class="small text-muted mb-0">
+
+                    Be the first verified student to share
+                    your experience after completing an order.
+
+                </p>
+
+            </div>
+        }
+
+        @if (!canOrder)
+        {
+            <div class="small text-muted mt-4">
+
+                Only verified students with completed orders
+                can submit reviews. Everyone can read reviews.
+
+            </div>
+        }
+
+    </section>
+
 </div>
 
 <script>
     function adjustModalQty(productId, delta) {
         const input = document.getElementById('qty-' + productId);
+
         if (!input) return;
+
         const current = parseInt(input.value) || 1;
+
         input.value = Math.max(1, Math.min(100, current + delta));
     }
 </script>
