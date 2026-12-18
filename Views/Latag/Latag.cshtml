@@ -19,7 +19,7 @@
             </p>
         </div>
 
-        @if (User.Identity != null && User.Identity.IsAuthenticated)
+        @if (User.Identity != null && User.Identity.IsAuthenticated && !User.IsInRole("Student"))
         {
             <a asp-controller="Latag" asp-action="Dashboard"
                class="btn rounded-pill px-4 py-2 fw-semibold text-decoration-none flex-shrink-0"
