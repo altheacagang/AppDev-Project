@@ -207,6 +207,12 @@ namespace LaGilap.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("IsPaid")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("PickupTime")
                         .HasColumnType("datetime2");
 
@@ -394,6 +400,25 @@ namespace LaGilap.Data.Migrations
                     b.HasIndex("OwnerId");
 
                     b.ToTable("Stalls");
+                });
+
+            modelBuilder.Entity("LaGilap.Models.StudentIdImage", b =>
+                {
+                    b.Property<int>("VerificationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.HasKey("VerificationId");
+
+                    b.ToTable("StudentIdImage");
                 });
 
             modelBuilder.Entity("LaGilap.Models.StudentVerification", b =>
@@ -713,6 +738,17 @@ namespace LaGilap.Data.Migrations
                     b.Navigation("Owner");
                 });
 
+            modelBuilder.Entity("LaGilap.Models.StudentIdImage", b =>
+                {
+                    b.HasOne("LaGilap.Models.StudentVerification", "Verification")
+                        .WithOne("IdImage")
+                        .HasForeignKey("LaGilap.Models.StudentIdImage", "VerificationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Verification");
+                });
+
             modelBuilder.Entity("LaGilap.Models.StudentVerification", b =>
                 {
                     b.HasOne("LaGilap.Models.ApplicationUser", "ReviewedBy")
@@ -801,6 +837,11 @@ namespace LaGilap.Data.Migrations
                     b.Navigation("Products");
 
                     b.Navigation("Reviews");
+                });
+
+            modelBuilder.Entity("LaGilap.Models.StudentVerification", b =>
+                {
+                    b.Navigation("IdImage");
                 });
 #pragma warning restore 612, 618
         }

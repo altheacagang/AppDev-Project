@@ -155,48 +155,31 @@ namespace LaGilap.Controllers
         [HttpGet]
         public async Task<IActionResult> ViewIdImage(int id)
         {
-            var verification =
-                await _context.StudentVerifications
-                    .FindAsync(id);
+            // Retrieve the proof from the shared database
+            var image = await _context.Set<StudentIdImage>()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(i =>
+                    i.VerificationId == id);
 
-            if (verification == null ||
-                string.IsNullOrWhiteSpace(
-                    verification.IdImagePath))
+            if (image == null)
             {
                 return NotFound();
             }
 
-            var safeFileName =
-                Path.GetFileName(verification.IdImagePath);
-
-            var fullPath = Path.Combine(
-                _environment.ContentRootPath,
-                "App_Data",
-                "StudentIds",
-                safeFileName);
-
-            if (!System.IO.File.Exists(fullPath))
+            var contentType = image.ContentType switch
             {
-                return NotFound();
-            }
-
-            var ext = Path.GetExtension(
-                safeFileName).ToLowerInvariant();
-
-            var contentType = ext switch
-            {
-                ".jpg" => "image/jpeg",
-                ".jpeg" => "image/jpeg",
-                ".png" => "image/png",
-                ".webp" => "image/webp",
-                ".pdf" => "application/pdf",
+                "image/jpeg" => "image/jpeg",
+                "image/png" => "image/png",
+                "image/webp" => "image/webp",
+                "application/pdf" => "application/pdf",
                 _ => "application/octet-stream"
             };
 
-            Response.Headers["Cache-Control"] = "no-store";
+            // Prevent caching of private student documents
             Response.Headers["X-Content-Type-Options"] = "nosniff";
+            Response.Headers["Cache-Control"] = "no-store";
 
-            return PhysicalFile(fullPath, contentType);
+            return File(image.Data, contentType);
         }
 
         // ---------- Check latest pending request ----------
@@ -447,4 +430,3 @@ namespace LaGilap.Controllers
         }
     }
 }
-    

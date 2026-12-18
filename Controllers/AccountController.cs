@@ -108,6 +108,17 @@ namespace LaGilap.Controllers
 
                     return View();
                 }
+
+                const long maxBytes = 5 * 1024 * 1024;
+
+                if (ProofFile.Length > maxBytes)
+                {
+                    ModelState.AddModelError(
+                        string.Empty,
+                        "Proof of identity must be 5 MB or smaller.");
+
+                    return View();
+                }
             }
 
             var user = new ApplicationUser
@@ -144,24 +155,17 @@ namespace LaGilap.Controllers
                 var ext = Path.GetExtension(
                     ProofFile.FileName).ToLowerInvariant();
 
-                var uploadDir = Path.Combine(
-                    _environment.ContentRootPath,
-                    "App_Data",
-                    "StudentIds");
-
-                Directory.CreateDirectory(uploadDir);
-
-                var savedName =
-                    $"{user.Id}_{Guid.NewGuid():N}{ext}";
-
-                var fullPath = Path.Combine(
-                    uploadDir, savedName);
-
-                await using (var stream =
-                    new FileStream(fullPath, FileMode.Create))
+                var contentType = ext switch
                 {
-                    await ProofFile.CopyToAsync(stream);
-                }
+                    ".png" => "image/png",
+                    ".pdf" => "application/pdf",
+                    _ => "image/jpeg"
+                };
+
+                // Save proof file in the shared database
+                using var stream = new MemoryStream();
+
+                await ProofFile.CopyToAsync(stream);
 
                 var verification = new StudentVerification
                 {
@@ -172,7 +176,14 @@ namespace LaGilap.Controllers
                         ? "PENDING-ID"
                         : StudentNumber.Trim(),
 
-                    IdImagePath = savedName,
+                    IdImagePath = $"{Guid.NewGuid():N}{ext}",
+
+                    IdImage = new StudentIdImage
+                    {
+                        Data = stream.ToArray(),
+                        ContentType = contentType
+                    },
+
                     Status = VerificationStatus.Pending,
                     SubmittedAt = DateTime.UtcNow
                 };

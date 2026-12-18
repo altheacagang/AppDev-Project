@@ -1,7 +1,9 @@
-﻿
+
+using System.Globalization;
 using System.Security.Claims;
 using LaGilap.Data;
 using LaGilap.Models;
+using LaGilap.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -221,11 +223,12 @@ namespace LaGilap.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // Place order
+        // FR-019 / AC-017: Validate the selected pickup slot
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> Checkout(
             int orderId, string? pickupTime)
         {
+            // Only verified students can place orders
             if (!await IsVerifiedStudentAsync())
             {
                 return RedirectToAction(
@@ -238,6 +241,7 @@ namespace LaGilap.Controllers
 
             var order = await _context.Orders
                 .Include(o => o.Items)
+                .Include(o => o.Stall)
                 .FirstOrDefaultAsync(o =>
                     o.OrderId == orderId &&
                     o.StudentId == studentId &&
@@ -248,17 +252,26 @@ namespace LaGilap.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            if (TimeSpan.TryParse(
-                pickupTime, out var parsedTime))
+            // Validate pickup time using the new PickupSlots service
+            if (order.Stall == null ||
+                !DateTime.TryParseExact(
+                    pickupTime,
+                    "yyyy-MM-dd'T'HH:mm",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out var chosen) ||
+                !PickupSlots.IsValid(
+                    order.Stall,
+                    chosen,
+                    PickupSlots.ManilaNow()))
             {
-                order.PickupTime =
-                    DateTime.Today.Add(parsedTime);
+                TempData["CartError"] =
+                    "Please choose an available pickup time for this stall.";
+
+                return RedirectToAction(nameof(Index));
             }
-            else
-            {
-                order.PickupTime =
-                    DateTime.Now.AddMinutes(15);
-            }
+
+            order.PickupTime = chosen;
 
             order.TotalAmount = order.Items
                 .Sum(i => i.Quantity * i.UnitPrice);

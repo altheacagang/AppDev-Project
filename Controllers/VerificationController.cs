@@ -14,16 +14,13 @@ namespace LaGilap.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
-        private readonly IWebHostEnvironment _environment;
 
         public VerificationController(
             ApplicationDbContext context,
-            UserManager<ApplicationUser> userManager,
-            IWebHostEnvironment environment)
+            UserManager<ApplicationUser> userManager)
         {
             _context = context;
             _userManager = userManager;
-            _environment = environment;
         }
 
         public class UploadIdViewModel
@@ -39,9 +36,11 @@ namespace LaGilap.Controllers
         }
 
         // Get the latest verification request
-        private async Task<StudentVerification?> GetLatestRequest(string userId)
+        private async Task<StudentVerification?> GetLatestRequest(
+            string userId)
         {
             return await _context.StudentVerifications
+                .AsNoTracking()
                 .Where(v => v.UserId == userId)
                 .OrderByDescending(v => v.SubmittedAt)
                 .ThenByDescending(v => v.VerificationId)
@@ -57,13 +56,15 @@ namespace LaGilap.Controllers
             if (user == null)
                 return Challenge();
 
-            var latestRequest = await GetLatestRequest(user.Id);
+            var latestRequest =
+                await GetLatestRequest(user.Id);
 
             // Pending and approved students cannot submit again
             if (latestRequest != null &&
                 latestRequest.Status != VerificationStatus.Rejected)
             {
-                return RedirectToAction("Verification", "Account");
+                return RedirectToAction(
+                    "Verification", "Account");
             }
 
             ViewBag.LatestRequest = latestRequest;
@@ -80,24 +81,27 @@ namespace LaGilap.Controllers
         // Submit or resubmit verification
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Upload(UploadIdViewModel model)
+        public async Task<IActionResult> Upload(
+            UploadIdViewModel model)
         {
             var user = await _userManager.GetUserAsync(User);
 
             if (user == null)
                 return Challenge();
 
-            var latestRequest = await GetLatestRequest(user.Id);
+            var latestRequest =
+                await GetLatestRequest(user.Id);
 
             ViewBag.LatestRequest = latestRequest;
             ViewBag.FullName = user.FullName;
             ViewBag.Email = user.Email;
 
-            // Prevent duplicate submissions
+            // Prevent repeat submissions
             if (latestRequest != null &&
                 latestRequest.Status != VerificationStatus.Rejected)
             {
-                return RedirectToAction("Verification", "Account");
+                return RedirectToAction(
+                    "Verification", "Account");
             }
 
             if (!ModelState.IsValid || model.IdImage == null)
@@ -106,19 +110,19 @@ namespace LaGilap.Controllers
             }
 
             // Allowed file formats
-            var allowedExtensions = new[]
-            {
-                ".jpg",
-                ".jpeg",
-                ".png",
-                ".webp",
-                ".pdf"
-            };
-
             var extension = Path.GetExtension(
                 model.IdImage.FileName).ToLowerInvariant();
 
-            if (!allowedExtensions.Contains(extension))
+            var contentType = extension switch
+            {
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".png" => "image/png",
+                ".webp" => "image/webp",
+                ".pdf" => "application/pdf",
+                _ => null
+            };
+
+            if (contentType == null)
             {
                 ModelState.AddModelError(
                     nameof(model.IdImage),
@@ -144,6 +148,7 @@ namespace LaGilap.Controllers
             using (var input = model.IdImage.OpenReadStream())
             {
                 var header = new byte[12];
+
                 int count = await input.ReadAtLeastAsync(
                     header, header.Length, false);
 
@@ -158,8 +163,10 @@ namespace LaGilap.Controllers
                     ".png" =>
                         count >= 8 &&
                         header.Take(8).SequenceEqual(
-                            new byte[] {
-                                137, 80, 78, 71, 13, 10, 26, 10
+                            new byte[]
+                            {
+                                137, 80, 78, 71,
+                                13, 10, 26, 10
                             }),
 
                     ".pdf" =>
@@ -187,32 +194,28 @@ namespace LaGilap.Controllers
                 }
             }
 
-            // Store the file privately
-            var uploadFolder = Path.Combine(
-                _environment.ContentRootPath,
-                "App_Data",
-                "StudentIds");
+            // Store the uploaded file in the shared database
+            using var stream = new MemoryStream();
 
-            Directory.CreateDirectory(uploadFolder);
-
-            var fileName =
-                $"{user.Id}_{Guid.NewGuid():N}{extension}";
-
-            var fullPath = Path.Combine(
-                uploadFolder, fileName);
-
-            await using (var stream =
-                new FileStream(fullPath, FileMode.CreateNew))
-            {
-                await model.IdImage.CopyToAsync(stream);
-            }
+            await model.IdImage.CopyToAsync(stream);
 
             // Create a new pending verification request
             var verification = new StudentVerification
             {
                 UserId = user.Id,
-                StudentIdNumber = model.StudentIdNumber.Trim(),
-                IdImagePath = fileName,
+
+                StudentIdNumber =
+                    model.StudentIdNumber.Trim(),
+
+                IdImagePath =
+                    $"{Guid.NewGuid():N}{extension}",
+
+                IdImage = new StudentIdImage
+                {
+                    Data = stream.ToArray(),
+                    ContentType = contentType
+                },
+
                 Status = VerificationStatus.Pending,
                 SubmittedAt = DateTime.UtcNow,
                 RejectionReason = null,
@@ -227,7 +230,8 @@ namespace LaGilap.Controllers
             TempData["SuccessMessage"] =
                 "Your application has been submitted for admin verification.";
 
-            return RedirectToAction("Verification", "Account");
+            return RedirectToAction(
+                "Verification", "Account");
         }
     }
 }
