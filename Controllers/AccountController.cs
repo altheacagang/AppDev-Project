@@ -1,8 +1,10 @@
-﻿using LaGilap.Data;
+﻿
+using LaGilap.Data;
 using LaGilap.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace LaGilap.Controllers
 {
@@ -41,31 +43,41 @@ namespace LaGilap.Controllers
             string? StallName,
             IFormFile? ProofFile)
         {
-            if (string.IsNullOrWhiteSpace(Email) || string.IsNullOrWhiteSpace(Password))
+            if (string.IsNullOrWhiteSpace(Email) ||
+                string.IsNullOrWhiteSpace(Password))
             {
-                ModelState.AddModelError(string.Empty, "Email and password are required.");
+                ModelState.AddModelError(
+                    string.Empty,
+                    "Email and password are required.");
+
                 return View();
             }
 
             bool isStudentLatag = SelectedRole == "Latag";
-            bool requiresProof = SelectedRole == "Student" || isStudentLatag;
+            bool requiresProof =
+                SelectedRole == "Student" || isStudentLatag;
 
-            // Normalize Student Seller (Latag) to the unified Owner/Seller role
             if (isStudentLatag)
             {
                 SelectedRole = "Owner";
             }
 
-            // Only Student or Owner can self-register. Never Admin (checked on the server).
-            if (SelectedRole != "Student" && SelectedRole != "Owner")
+            if (SelectedRole != "Student" &&
+                SelectedRole != "Owner")
             {
-                ModelState.AddModelError(string.Empty, "Please choose Student, Stall Owner, or Student Seller.");
+                ModelState.AddModelError(
+                    string.Empty,
+                    "Please choose Student, Stall Owner, or Student Seller.");
+
                 return View();
             }
 
             if (Password != ConfirmPassword)
             {
-                ModelState.AddModelError(string.Empty, "Passwords do not match.");
+                ModelState.AddModelError(
+                    string.Empty,
+                    "Passwords do not match.");
+
                 return View();
             }
 
@@ -73,23 +85,38 @@ namespace LaGilap.Controllers
             {
                 if (ProofFile == null || ProofFile.Length == 0)
                 {
-                    ModelState.AddModelError(string.Empty, "Please upload your PUP Student ID or COR (JPG, PNG, or PDF).");
+                    ModelState.AddModelError(
+                        string.Empty,
+                        "Please upload your PUP Student ID or COR.");
+
                     return View();
                 }
 
-                var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".pdf" };
-                var ext = Path.GetExtension(ProofFile.FileName).ToLowerInvariant();
+                var allowedExtensions = new[]
+                {
+                    ".jpg", ".jpeg", ".png", ".pdf"
+                };
+
+                var ext = Path.GetExtension(
+                    ProofFile.FileName).ToLowerInvariant();
+
                 if (!allowedExtensions.Contains(ext))
                 {
-                    ModelState.AddModelError(string.Empty, "Proof of identity must be a JPG, PNG, or PDF file.");
+                    ModelState.AddModelError(
+                        string.Empty,
+                        "Proof of identity must be a JPG, PNG, or PDF file.");
+
                     return View();
                 }
 
-                // ADDED: size limit, so big files don't fill the shared database
-                const long maxBytes = 5 * 1024 * 1024; // 5 MB
+                const long maxBytes = 5 * 1024 * 1024;
+
                 if (ProofFile.Length > maxBytes)
                 {
-                    ModelState.AddModelError(string.Empty, "Proof of identity must be 5 MB or smaller.");
+                    ModelState.AddModelError(
+                        string.Empty,
+                        "Proof of identity must be 5 MB or smaller.");
+
                     return View();
                 }
             }
@@ -103,19 +130,31 @@ namespace LaGilap.Controllers
                 EmailConfirmed = true
             };
 
-            var createResult = await _userManager.CreateAsync(user, Password);
+            var createResult =
+                await _userManager.CreateAsync(user, Password);
+
             if (!createResult.Succeeded)
             {
                 foreach (var error in createResult.Errors)
-                    ModelState.AddModelError(string.Empty, error.Description);
+                {
+                    ModelState.AddModelError(
+                        string.Empty,
+                        error.Description);
+                }
+
                 return View();
             }
 
-            await _userManager.AddToRoleAsync(user, SelectedRole);
+            await _userManager.AddToRoleAsync(
+                user, SelectedRole);
 
-            if (requiresProof && ProofFile != null && ProofFile.Length > 0)
+            if (requiresProof &&
+                ProofFile != null &&
+                ProofFile.Length > 0)
             {
-                var ext = Path.GetExtension(ProofFile.FileName).ToLowerInvariant();
+                var ext = Path.GetExtension(
+                    ProofFile.FileName).ToLowerInvariant();
+
                 var contentType = ext switch
                 {
                     ".png" => "image/png",
@@ -123,28 +162,38 @@ namespace LaGilap.Controllers
                     _ => "image/jpeg"
                 };
 
-                // CHANGED: the proof file is now saved in the shared database
+                // Save proof file in the shared database
                 using var stream = new MemoryStream();
+
                 await ProofFile.CopyToAsync(stream);
 
                 var verification = new StudentVerification
                 {
                     UserId = user.Id,
-                    StudentIdNumber = string.IsNullOrWhiteSpace(StudentNumber) ? "PENDING-ID" : StudentNumber.Trim(),
+
+                    StudentIdNumber =
+                        string.IsNullOrWhiteSpace(StudentNumber)
+                        ? "PENDING-ID"
+                        : StudentNumber.Trim(),
+
                     IdImagePath = $"{Guid.NewGuid():N}{ext}",
+
                     IdImage = new StudentIdImage
                     {
                         Data = stream.ToArray(),
                         ContentType = contentType
                     },
+
                     Status = VerificationStatus.Pending,
                     SubmittedAt = DateTime.UtcNow
                 };
 
                 _context.StudentVerifications.Add(verification);
+
                 await _context.SaveChangesAsync();
 
-                TempData["VerificationNotice"] = $@"Uploaded ""{ProofFile.FileName}"" for Admin verification.";
+                TempData["VerificationNotice"] =
+                    $"Uploaded \"{ProofFile.FileName}\" for Admin verification.";
             }
 
             if (SelectedRole == "Owner")
@@ -152,13 +201,24 @@ namespace LaGilap.Controllers
                 var stall = new Stall
                 {
                     OwnerId = user.Id,
-                    StallName = !string.IsNullOrWhiteSpace(StallName)
+
+                    StallName =
+                        !string.IsNullOrWhiteSpace(StallName)
                         ? StallName.Trim()
-                        : (isStudentLatag ? $"{(string.IsNullOrWhiteSpace(FullName) ? "Student" : FullName.Trim())}'s Latag" : "Lagoon Food Stall"),
+                        : (isStudentLatag
+                            ? $"{(string.IsNullOrWhiteSpace(FullName)
+                                ? "Student"
+                                : FullName.Trim())}'s Latag"
+                            : "Lagoon Food Stall"),
+
                     Description = isStudentLatag
                         ? "Daily student food offerings at the PUP Lagoon."
                         : "Fresh Lagoon meals and drinks for PUPians.",
-                    Landmark = isStudentLatag ? "Latag Spot · Lagoon" : "East Walkway",
+
+                    Landmark = isStudentLatag
+                        ? "Latag Spot · Lagoon"
+                        : "East Walkway",
+
                     OpenTime = new TimeSpan(8, 0, 0),
                     CloseTime = new TimeSpan(18, 0, 0),
                     Latitude = 14.5973m,
@@ -167,16 +227,20 @@ namespace LaGilap.Controllers
                 };
 
                 _context.Stalls.Add(stall);
+
                 await _context.SaveChangesAsync();
             }
 
-            await _signInManager.SignInAsync(user, isPersistent: false);
+            await _signInManager.SignInAsync(
+                user, isPersistent: false);
 
-            // Student Latag sellers upload verification first; Stall Owners go straight to Seller Dashboard
             if (SelectedRole == "Owner" && !isStudentLatag)
+            {
                 return RedirectToAction("Index", "Owner");
+            }
 
-            return RedirectToAction("Verification", "Account");
+            return RedirectToAction(
+                "Verification", "Account");
         }
 
         // ---------- Login ----------
@@ -184,6 +248,7 @@ namespace LaGilap.Controllers
         public IActionResult Login(string? returnUrl = null)
         {
             ViewData["ReturnUrl"] = returnUrl;
+
             return View();
         }
 
@@ -195,46 +260,121 @@ namespace LaGilap.Controllers
             bool RememberMe = false,
             string? returnUrl = null)
         {
-            if (string.IsNullOrWhiteSpace(Email) || string.IsNullOrWhiteSpace(Password))
+            ViewData["ReturnUrl"] = returnUrl;
+
+            if (string.IsNullOrWhiteSpace(Email) ||
+                string.IsNullOrWhiteSpace(Password))
             {
-                ModelState.AddModelError(string.Empty, "Invalid email or password.");
+                ModelState.AddModelError(
+                    string.Empty,
+                    "Invalid email or password.");
+
                 return View();
             }
 
-            var result = await _signInManager.PasswordSignInAsync(
-                Email, Password, isPersistent: RememberMe, lockoutOnFailure: true);
+            var result =
+                await _signInManager.PasswordSignInAsync(
+                    Email,
+                    Password,
+                    isPersistent: RememberMe,
+                    lockoutOnFailure: true);
 
             if (!result.Succeeded)
             {
-                ModelState.AddModelError(string.Empty, "Invalid email or password.");
+                ModelState.AddModelError(
+                    string.Empty,
+                    "Invalid email or password.");
+
                 return View();
             }
 
-            if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
-                return LocalRedirect(returnUrl);
+            var user =
+                await _userManager.FindByEmailAsync(Email);
 
-            var user = await _userManager.FindByEmailAsync(Email);
-            if (user != null)
+            if (user == null)
             {
-                if (await _userManager.IsInRoleAsync(user, "Admin"))
-                    return RedirectToAction("StudentVerifications", "Admin");
+                await _signInManager.SignOutAsync();
 
-                if (await _userManager.IsInRoleAsync(user, "Owner"))
-                    return RedirectToAction("Index", "Owner");
+                return RedirectToAction(nameof(Login));
+            }
+
+            // Admin account
+            if (await _userManager.IsInRoleAsync(user, "Admin"))
+            {
+                return RedirectToAction(
+                    "StudentVerifications", "Admin");
+            }
+
+            // Get latest verification request
+            var latestRequest =
+                await _context.StudentVerifications
+                    .AsNoTracking()
+                    .Where(v => v.UserId == user.Id)
+                    .OrderByDescending(v => v.SubmittedAt)
+                    .ThenByDescending(v => v.VerificationId)
+                    .FirstOrDefaultAsync();
+
+            // Student account
+            if (await _userManager.IsInRoleAsync(user, "Student"))
+            {
+                if (latestRequest == null ||
+                    latestRequest.Status != VerificationStatus.Approved)
+                {
+                    return RedirectToAction(
+                        "Verification", "Account");
+                }
+            }
+
+            // Owner or Student Seller
+            if (await _userManager.IsInRoleAsync(user, "Owner"))
+            {
+                if (latestRequest != null &&
+                    latestRequest.Status != VerificationStatus.Approved)
+                {
+                    return RedirectToAction(
+                        "Verification", "Account");
+                }
+
+                return RedirectToAction("Index", "Owner");
+            }
+
+            if (!string.IsNullOrEmpty(returnUrl) &&
+                Url.IsLocalUrl(returnUrl))
+            {
+                return LocalRedirect(returnUrl);
             }
 
             return RedirectToAction("Index", "Home");
         }
 
-        // ---------- Student / Latag verification page ----------
-        [Authorize]
+        // ---------- Student Verification ----------
+        [Authorize(Roles = "Student,Owner")]
         [HttpGet]
         public async Task<IActionResult> Verification()
         {
             var user = await _userManager.GetUserAsync(User);
-            ViewBag.UserEmail = user?.Email;
-            ViewBag.UserName = user?.UserName;
-            ViewBag.IsSeller = user != null && await _userManager.IsInRoleAsync(user, "Owner");
+
+            if (user == null)
+            {
+                return Challenge();
+            }
+
+            var latestRequest =
+                await _context.StudentVerifications
+                    .AsNoTracking()
+                    .Where(v => v.UserId == user.Id)
+                    .OrderByDescending(v => v.SubmittedAt)
+                    .ThenByDescending(v => v.VerificationId)
+                    .FirstOrDefaultAsync();
+
+            ViewBag.FullName = user.FullName;
+            ViewBag.UserEmail = user.Email;
+            ViewBag.UserName = user.UserName;
+            ViewBag.LatestRequest = latestRequest;
+
+            ViewBag.IsSeller =
+                await _userManager.IsInRoleAsync(user, "Owner");
+
             return View();
         }
 
@@ -243,10 +383,11 @@ namespace LaGilap.Controllers
         public async Task<IActionResult> Logout()
         {
             await _signInManager.SignOutAsync();
+
             return RedirectToAction("Index", "Home");
         }
 
-        // ---------- Access denied ----------
+        // ---------- Access Denied ----------
         public IActionResult AccessDenied() => View();
     }
-} 
+}

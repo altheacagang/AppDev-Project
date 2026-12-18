@@ -163,6 +163,9 @@
                 @foreach (var ord in activeOrders)
                 {
                     var itemSummary = string.Join(", ", ord.Items.Select(i => $"{i.Quantity}x {i.Product?.ProductName ?? "Item"}"));
+                    var badgeStyle = ord.Status is OrderStatus.Cancelled or OrderStatus.Rejected or OrderStatus.NoShow
+                        ? "background: #FFDAD6; color: #410002;"
+                        : "background: #D9F5E5; color: #0D3D24;";
                     <div class="p-3 rounded-3 d-flex flex-wrap align-items-center justify-content-between gap-2"
                          style="background: #F6F4E9; border: 1px solid var(--lagilap-border, #DEC0BE);">
                         <div>
@@ -170,10 +173,26 @@
                                 Order #@ord.OrderId &middot; @(ord.Stall?.StallName ?? "Lagoon Stall")
                             </div>
                             <div class="small">@itemSummary &middot; <strong>&#8369;@ord.TotalAmount.ToString("0.00")</strong></div>
+                            <div class="small" style="color: var(--lagilap-muted, #574241);">
+                                Pickup: @ord.PickupTime.ToString("MMM dd, h:mm tt")
+                            </div>
                         </div>
-                        <span class="badge rounded-pill px-3 py-1" style="background: #D9F5E5; color: #0D3D24;">
-                            @ord.Status
-                        </span>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge rounded-pill px-3 py-1" style="@badgeStyle">
+                                @ord.Status
+                            </span>
+                            @if (ord.Status == OrderStatus.Confirmed)
+                            {
+                                <form asp-controller="Cart" asp-action="Cancel" method="post" class="d-inline m-0"
+                                      onsubmit="return confirm('Cancel this order?');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="orderId" value="@ord.OrderId" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+                                        Cancel order
+                                    </button>
+                                </form>
+                            }
+                        </div>
                     </div>
                 }
             </div>
