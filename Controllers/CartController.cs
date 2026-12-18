@@ -71,13 +71,13 @@ namespace LaGilap.Controllers
 
             var activeOrders = await _context.Orders
                 .Include(o => o.Stall)
+                .Include(o => o.Review)
                 .Include(o => o.Items)
                     .ThenInclude(i => i.Product)
                 .Where(o => o.StudentId == studentId && o.Status != OrderStatus.Pending)
-                // Orders in progress come first, so older ones can still be seen and cancelled
                 .OrderBy(o => o.Status == OrderStatus.Confirmed
-                           || o.Status == OrderStatus.Preparing
-                           || o.Status == OrderStatus.ReadyForPickup ? 0 : 1)
+                            || o.Status == OrderStatus.Preparing
+                            || o.Status == OrderStatus.ReadyForPickup ? 0 : 1)
                 .ThenByDescending(o => o.CreatedAt)
                 .Take(5)
                 .ToListAsync();

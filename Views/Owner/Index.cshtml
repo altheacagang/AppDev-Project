@@ -20,6 +20,10 @@
     var products = ViewBag.Products as List<Product> ?? new List<Product>();
     var activeOrders = ViewBag.ActiveOrders as List<Order> ?? new List<Order>();
     var finishedOrders = ViewBag.FinishedOrders as List<Order> ?? new List<Order>();
+    var reviews = ViewBag.StudentReviews as List<Review> ?? new List<Review>();
+    var reviewerNames = ViewBag.ReviewerNames as Dictionary<int, string> ?? new Dictionary<int, string>();
+    var averageRating = reviews.Any() ? reviews.Average(r => r.Rating) : 0.0;
+    var roundedRating = Math.Clamp((int)Math.Round(averageRating, MidpointRounding.AwayFromZero), 0, 5);
     var now = LaGilap.Services.PickupSlots.ManilaNow();
     var statusMessage = TempData["StatusMessage"] as string ?? TempData["Success"] as string;
     var errorMessage = TempData["Error"] as string;
@@ -653,22 +657,9 @@
                                     else
                                     {
                                         <tr>
-                                            <td class="fw-semibold">Pork Sisig w/ Rice</td>
-                                            <td>&#8369;75.00</td>
-                                            <td><span class="badge rounded-pill" style="background: #E8F5E9; color: #1B5E20;">Available</span></td>
-                                            <td class="text-end" style="color: var(--muted);">Click + Add Item to save</td>
-                                        </tr>
-                                        <tr>
-                                            <td class="fw-semibold">Tofu Sisig Budget Meal</td>
-                                            <td>&#8369;65.00</td>
-                                            <td><span class="badge rounded-pill" style="background: #E8F5E9; color: #1B5E20;">Available</span></td>
-                                            <td class="text-end" style="color: var(--muted);">Click + Add Item to save</td>
-                                        </tr>
-                                        <tr>
-                                            <td class="fw-semibold">Iced Gulaman (16oz)</td>
-                                            <td>&#8369;20.00</td>
-                                            <td><span class="badge rounded-pill" style="background: #FFF3E0; color: #E65100;">Low Stock</span></td>
-                                            <td class="text-end" style="color: var(--muted);">Click + Add Item to save</td>
+                                            <td colspan="4" class="text-center py-3" style="color: var(--muted);">
+                                                No menu items yet. Click + Add Item to create one.
+                                            </td>
                                         </tr>
                                     }
                                 </tbody>
@@ -796,18 +787,59 @@
             <!-- TAB 3: Verified Student Reviews -->
             <div id="tab-reviews" class="portal-tab-panel d-none">
                 <h1 class="portal-heading">Verified Student Reviews</h1>
-                <p class="portal-subtitle">
-                    Feedback from verified PUP students who completed pickup orders from your shop.
-                </p>
-
+                <p class="portal-subtitle">Feedback from verified PUP students who completed pickup orders from your shop.</p>
                 <section class="panel-card" style="max-width: 720px;">
-                    <div class="order-ticket">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="fw-bold" style="font-size: 13px;">Verified PUP Student &middot; &#9733;&#9733;&#9733;&#9733;&#9733;</span>
-                            <span class="small" style="color: var(--muted);">Today, 11:40 AM</span>
-                        </div>
-                        <p class="small m-0">Fast pickup right after my 10:30 AM class! Generous serving and hot sisig.</p>
+                    <div class="card-title-row">
+                        <h2 class="card-heading">Customer Feedback</h2>
+                        <span class="coord-readout">@reviews.Count Review(s)</span>
                     </div>
+                    @if (reviews.Any())
+                    {
+                        <div class="order-ticket text-center mb-4">
+                            <div class="fw-bold" style="font-size:40px;color:var(--maroon);">@averageRating.ToString("0.0") / 5</div>
+                            <div style="color:#B8860B;font-size:24px;">@(new string('★', roundedRating))@(new string('☆', 5 - roundedRating))</div>
+                            <div class="small text-muted">Based on @reviews.Count student review(s)</div>
+                        </div>
+                        <div class="d-flex flex-column gap-3">
+                            @foreach (var review in reviews)
+                            {
+                                var displayName = reviewerNames.TryGetValue(review.ReviewId, out var name) ? name : "Verified Student";
+                                var rating = Math.Clamp(review.Rating, 0, 5);
+                                <div class="order-ticket">
+                                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                                        <div>
+                                            <div class="fw-bold" style="color:var(--maroon);">@displayName</div>
+                                            <span class="small text-success fw-semibold">✓ Verified PUP Student</span>
+                                            @if (review.IsAnonymous)
+                                            {
+                                                <span class="small text-muted">&middot; Anonymous</span>
+                                            }
+                                        </div>
+                                        <div class="text-end">
+                                            <div style="color:#B8860B;font-size:18px;">@(new string('★', rating))@(new string('☆', 5 - rating))</div>
+                                            <div class="small" style="color:var(--muted);">@review.CreatedAt.AddHours(8).ToString("MMM dd, yyyy, h:mm tt")</div>
+                                        </div>
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(review.Comment))
+                                    {
+                                        <p class="small m-0" style="white-space:pre-wrap;overflow-wrap:anywhere;">@review.Comment</p>
+                                    }
+                                    else
+                                    {
+                                        <p class="small text-muted m-0">Rating only — no written comment.</p>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="order-ticket text-center py-5">
+                            <div style="font-size:32px;color:#B8860B;">☆☆☆☆☆</div>
+                            <h5 class="fw-bold mt-2" style="color:var(--maroon);">No Reviews Yet</h5>
+                            <p class="small text-muted mb-0">Actual student reviews will appear here after students complete their orders and submit feedback.</p>
+                        </div>
+                    }
                 </section>
             </div>
         </main>
