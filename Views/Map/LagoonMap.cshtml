@@ -4,6 +4,15 @@
     Layout = "_Layout";
     ViewData["Title"] = "Lagoon Map — LAGILAP";
 
+    var isAuthenticated = User.Identity?.IsAuthenticated == true;
+    var isOwner = isAuthenticated && User.IsInRole("Owner");
+    var isAdmin = isAuthenticated && User.IsInRole("Admin");
+    var isLatagSeller = isAuthenticated && (
+        User.IsInRole("LatagSeller") ||
+        (ViewBag.IsLatagSeller as bool? ?? false)
+    );
+    var canDropPin = isOwner || isAdmin || isLatagSeller;
+
     var stallList = Model?.ToList() ?? new List<LaGilap.Models.Stall>();
 
     var pinDtos = stallList.Select(s =>
@@ -21,7 +30,6 @@
         var lat = s.Latitude ?? 14.5973m;
         var lng = s.Longitude ?? 121.0101m;
 
-        // Convert saved Latitude/Longitude back to X% / Y% matching Owner/Index.cshtml
         var xPct = (int)Math.Clamp(Math.Round(((lng - 121.0090m) / 0.0040m) * 100m), 8m, 92m);
         var yPct = (int)Math.Clamp(Math.Round(((lat - 14.5960m) / 0.0040m) * 100m), 15m, 88m);
 
@@ -30,6 +38,7 @@
 
         return new
         {
+            slotKey = $"db-{s.StallId}",
             id = s.StallId,
             code = isLatag ? "SL" : $"{s.StallId:00}",
             type = isLatag ? "latag" : "stall",
@@ -40,20 +49,112 @@
             price = priceText,
             hours = $"{openText} – {closeText}",
             x = xPct,
-            y = yPct
+            y = yPct,
+            isDb = true
         };
     }).ToList();
 
     var pinsJson = JsonSerializer.Serialize(pinDtos);
 }
 
+<style>
+    .lagoon-viewport {
+        height: 520px;
+        background: #e9e6d8;
+        border: 2px solid var(--lagilap-border);
+        overflow: hidden;
+        position: relative;
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+        .lagoon-viewport.is-dragging {
+            cursor: grabbing;
+        }
+
+        .lagoon-viewport.is-placing {
+            cursor: crosshair;
+        }
+
+    .lagoon-stage {
+        position: relative;
+        width: 100%;
+        height: auto;
+        transform-origin: center center;
+        will-change: transform;
+    }
+
+    .lagoon-pin {
+        width: 28px !important;
+        height: 28px !important;
+        min-width: 28px !important;
+        min-height: 28px !important;
+        padding: 0 !important;
+        font-size: 10px !important;
+        line-height: 1 !important;
+        font-weight: 700 !important;
+        border-radius: 50% !important;
+        border: 2px solid #ffffff !important;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: absolute;
+        transform: translate(-50%, -50%) rotate(calc(-1 * var(--map-rotate, 0deg)));
+        transition: box-shadow 0.15s ease, outline 0.15s ease;
+        z-index: 5;
+    }
+
+        .lagoon-pin.is-selected {
+            outline: 4px solid rgba(229, 169, 38, 0.85);
+            z-index: 20;
+        }
+
+    .map-toolbar {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        z-index: 30;
+        background: rgba(254, 253, 247, 0.94);
+        border: 1px solid var(--lagilap-border);
+        border-radius: 999px;
+        padding: 4px 8px;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+        .map-toolbar .btn {
+            width: 30px;
+            height: 30px;
+            padding: 0;
+            border-radius: 50%;
+            font-size: 14px;
+            font-weight: 700;
+            line-height: 1;
+            color: var(--lagilap-maroon);
+            background: transparent;
+            border: 1px solid transparent;
+        }
+
+            .map-toolbar .btn:hover {
+                background: var(--lagilap-cream-soft);
+                border-color: var(--lagilap-border);
+            }
+</style>
+
 <div class="d-flex flex-column gap-4">
     <!-- Header, Legend & Pin Placement Toggle -->
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3">
         <div>
-            <h1 class="font-display h2 m-0" style="color: var(--lagilap-maroon);">Lagoon Sketch Map</h1>
+            <h1 class="font-display h2 m-0" style="color: var(--lagilap-maroon);">Lagoon Map</h1>
             <p class="small mb-0" style="color: var(--lagilap-muted);">
-                Click any stall pin to inspect its details and open its menu for pickup orders.
+                Drag to slide, scroll to zoom, rotate to orient, and click any stall pin to inspect its details.
             </p>
         </div>
 
@@ -66,40 +167,47 @@
                 <span class="rounded-circle d-inline-block" style="width: 12px; height: 12px; background: var(--lagilap-gold);"></span>
                 <span class="small" style="color: var(--lagilap-muted);">Student Latag</span>
             </div>
-            <button type="button" id="toggle-pin-mode-btn"
-                    class="btn btn-sm rounded-pill px-3 fw-semibold"
-                    style="background: var(--lagilap-cream-soft); border: 1px solid var(--lagilap-border); color: var(--lagilap-maroon);">
-                + Drop New Pin: OFF
-            </button>
+
+            @if (canDropPin)
+            {
+                <button type="button" id="toggle-pin-mode-btn"
+                        class="btn btn-sm rounded-pill px-3 fw-semibold"
+                        style="background: var(--lagilap-cream-soft); border: 1px solid var(--lagilap-border); color: var(--lagilap-maroon);">
+                    + Drop New Pin: OFF
+                </button>
+            }
         </div>
     </div>
 
     <!-- Map Canvas + Stall Preview Card -->
     <div class="row g-4">
-        <!-- Left: Map Image Container with Interactive Pins -->
+        <!-- Left: Zoomable, Pannable, Rotatable Map Container -->
         <div class="col-lg-8">
             <div class="lagilap-card p-3 h-100">
-                <div id="lagoon-map-canvas"
-                     class="position-relative rounded-4 overflow-hidden w-100 d-flex align-items-center justify-content-center"
-                     style="height: 480px; background: linear-gradient(156deg, #FEFDF7 0%, #F0EEE3 100%); border: 2px dashed var(--lagilap-border);">
-
-                    @* <img src="~/images/lagoon-map.png" alt="PUP Lagoon Map" class="w-100 h-100 object-fit-cover position-absolute top-0 start-0" style="pointer-events: none;" /> *@
-
-                    <div id="blank-map-placeholder" class="text-center px-3" style="pointer-events: none; user-select: none;">
-                        <div class="font-display h5 mb-1" style="color: var(--lagilap-muted);">[ Blank Lagoon Map Image Area ]</div>
-                        <div class="small" style="color: #8A7170;">
-                            Drop your custom PUP Lagoon drawing here later &middot; Pins stay aligned by X% / Y%
-                        </div>
+                <div id="lagoon-map-canvas" class="lagoon-viewport rounded-4 w-100">
+                    <div class="map-toolbar" id="map-toolbar">
+                        <button type="button" class="btn" id="btn-zoom-in" title="Zoom In">+</button>
+                        <button type="button" class="btn" id="btn-zoom-out" title="Zoom Out">&minus;</button>
+                        <button type="button" class="btn" id="btn-rot-left" title="Rotate Left 15°">&#8634;</button>
+                        <button type="button" class="btn" id="btn-rot-right" title="Rotate Right 15°">&#8635;</button>
+                        <button type="button" class="btn" id="btn-reset-view" title="Reset View">&#8962;</button>
                     </div>
 
-                    <!-- Interactive Pins Layer -->
-                    <div id="map-pins-layer" class="position-absolute top-0 start-0 w-100 h-100"></div>
+                    <div id="map-stage" class="lagoon-stage">
+                        <img id="lagoon-map-img"
+                             src="~/images/lagoon-map.png"
+                             alt="PUP Lagoon Map"
+                             draggable="false"
+                             class="w-100 d-block"
+                             style="height: auto; pointer-events: none;" />
+
+                        <div id="map-pins-layer" class="position-absolute top-0 start-0 w-100 h-100"></div>
+                    </div>
                 </div>
 
-                <!-- Live Coordinate & Mode Helper Bar -->
                 <div class="d-flex justify-content-between align-items-center pt-2 px-1">
                     <span id="map-mode-hint" class="small" style="color: var(--lagilap-muted);">
-                        Click a pin to view stall info.
+                        Drag to pan &middot; Scroll to zoom &middot; Click a pin to view stall info.
                     </span>
                     <span id="map-hover-coords" class="font-mono-code small" style="color: var(--lagilap-muted);">
                         X: --% &middot; Y: --%
@@ -108,7 +216,7 @@
             </div>
         </div>
 
-        <!-- Right: Selected Stall Detail Card (AC-025) -->
+        <!-- Right: Selected Stall Detail Card -->
         <div class="col-lg-4">
             <div class="lagilap-card p-4 d-flex flex-column gap-3">
                 <div class="d-flex justify-content-between align-items-start gap-2">
@@ -127,7 +235,7 @@
                 </div>
 
                 <p id="preview-desc" class="small mb-0" style="color: var(--lagilap-muted);">
-                    Click a pin on the map to inspect the stall's menu and operating hours.
+                    Click any fixed stall button on the map to inspect its placement, menu, and operating hours.
                 </p>
 
                 <div class="p-3 rounded-4 d-flex flex-column gap-2" style="background: var(--lagilap-cream-soft);">
@@ -163,8 +271,11 @@
 @section Scripts {
     <script>
         (function() {
-            const pinsLayer = document.getElementById('map-pins-layer');
+            const canDropPin = @canDropPin.ToString().ToLowerInvariant();
             const canvas = document.getElementById('lagoon-map-canvas');
+            const stage = document.getElementById('map-stage');
+            const pinsLayer = document.getElementById('map-pins-layer');
+            const toolbar = document.getElementById('map-toolbar');
             const toggleBtn = document.getElementById('toggle-pin-mode-btn');
             const modeHint = document.getElementById('map-mode-hint');
             const hoverCoords = document.getElementById('map-hover-coords');
@@ -178,22 +289,129 @@
             const previewCoords = document.getElementById('preview-coords');
             const previewLink = document.getElementById('preview-link');
 
-            // Live stalls and saved pin coordinates from ApplicationDbContext
-            const pins = @Html.Raw(pinsJson);
-
-            let selectedId = pins.length > 0 ? pins[0].id : null;
+            let scale = 1;
+            let rotation = 0;
+            let panX = 0;
+            let panY = 0;
+            let isDragging = false;
+            let didDrag = false;
+            let dragStartX = 0;
+            let dragStartY = 0;
             let placeMode = false;
             let customCount = 1;
 
+            function applyTransform() {
+                stage.style.setProperty('--map-rotate', rotation + 'deg');
+                stage.style.transform = `translate(${panX}px, ${panY}px) scale(${scale}) rotate(${rotation}deg)`;
+            }
+
+            function getStagePercent(clientX, clientY) {
+                const rect = canvas.getBoundingClientRect();
+                const stageW = stage.offsetWidth;
+                const stageH = stage.offsetHeight;
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+
+                const dx = (clientX - cx - panX) / scale;
+                const dy = (clientY - cy - panY) / scale;
+
+                const rad = (-rotation * Math.PI) / 180;
+                const rx = dx * Math.cos(rad) - dy * Math.sin(rad);
+                const ry = dx * Math.sin(rad) + dy * Math.cos(rad);
+
+                const xPct = Math.round(((rx + stageW / 2) / stageW) * 100);
+                const yPct = Math.round(((ry + stageH / 2) / stageH) * 100);
+                return {
+                    x: Math.max(0, Math.min(100, xPct)),
+                    y: Math.max(0, Math.min(100, yPct))
+                };
+            }
+
+            // All fixed stall slots from MAP.jpg (including every duplicate/double number)
+            const fixedStallSlots = [
+                { slotKey: 'slot-01a', code: '1', x: 25, y: 14 },
+                { slotKey: 'slot-01b', code: '1', x: 27, y: 16 },
+                { slotKey: 'slot-02a', code: '2', x: 29, y: 17 },
+                { slotKey: 'slot-02b', code: '2', x: 31, y: 18 },
+                { slotKey: 'slot-03a', code: '3', x: 33, y: 18 },
+                { slotKey: 'slot-03b', code: '3', x: 35, y: 18 },
+                { slotKey: 'slot-04a', code: '4', x: 37, y: 18 },
+                { slotKey: 'slot-04b', code: '4', x: 39, y: 17 },
+                { slotKey: 'slot-05a', code: '5', x: 41, y: 16 },
+                { slotKey: 'slot-05b', code: '5', x: 43, y: 15 },
+                { slotKey: 'slot-06a', code: '6', x: 45, y: 14 },
+                { slotKey: 'slot-06b', code: '6', x: 47, y: 13 },
+                { slotKey: 'slot-07a', code: '7', x: 49, y: 12 },
+                { slotKey: 'slot-07b', code: '7', x: 51, y: 11 },
+                { slotKey: 'slot-08', code: '8', x: 53, y: 11 },
+                { slotKey: 'slot-09a', code: '9', x: 56, y: 16 },
+                { slotKey: 'slot-09b', code: '9', x: 58, y: 18 },
+                { slotKey: 'slot-10a', code: '10', x: 59, y: 20 },
+                { slotKey: 'slot-10b', code: '10', x: 61, y: 22 },
+                { slotKey: 'slot-11a', code: '11', x: 62, y: 24 },
+                { slotKey: 'slot-12', code: '12', x: 64, y: 26 },
+                { slotKey: 'slot-13a', code: '13', x: 66, y: 30 },
+                { slotKey: 'slot-13b', code: '13', x: 68, y: 32 },
+                { slotKey: 'slot-14a', code: '14', x: 69, y: 34 },
+                { slotKey: 'slot-14b', code: '14', x: 70, y: 36 },
+                { slotKey: 'slot-15a', code: '15', x: 70, y: 38 },
+                { slotKey: 'slot-15b', code: '15', x: 70, y: 40 },
+                { slotKey: 'slot-16a', code: '16', x: 70, y: 42 },
+                { slotKey: 'slot-16b', code: '16', x: 70, y: 44 },
+                { slotKey: 'slot-16c', code: '16', x: 70, y: 46 },
+                { slotKey: 'slot-17', code: '17', x: 70, y: 48 },
+                { slotKey: 'slot-18a', code: '18', x: 67, y: 62 },
+                { slotKey: 'slot-18b', code: '18', x: 67, y: 64 },
+                { slotKey: 'slot-19a', code: '19', x: 66, y: 67 },
+                { slotKey: 'slot-19b', code: '19', x: 66, y: 69 },
+                { slotKey: 'slot-20a', code: '20', x: 65, y: 71 },
+                { slotKey: 'slot-20b', code: '20', x: 65, y: 74 },
+                { slotKey: 'slot-21a', code: '21', x: 64, y: 76 },
+                { slotKey: 'slot-21b', code: '21', x: 64, y: 79 },
+                { slotKey: 'slot-22a', code: '22', x: 63, y: 81 },
+                { slotKey: 'slot-22b', code: '22', x: 62, y: 84 },
+                { slotKey: 'slot-22c', code: '22', x: 61, y: 87 },
+                { slotKey: 'slot-23', code: '23', x: 56, y: 94 },
+                { slotKey: 'slot-24a', code: '24', x: 54, y: 95 },
+                { slotKey: 'slot-24b', code: '24', x: 52, y: 96 },
+                { slotKey: 'slot-25a', code: '25', x: 50, y: 96 },
+                { slotKey: 'slot-25b', code: '25', x: 48, y: 96 },
+                { slotKey: 'slot-26a', code: '26', x: 46, y: 96 },
+                { slotKey: 'slot-26b', code: '26', x: 44, y: 96 },
+                { slotKey: 'slot-27a', code: '27', x: 41, y: 93 },
+                { slotKey: 'slot-27b', code: '27', x: 39, y: 92 }
+            ].map(function(slot, idx) {
+                return {
+                    slotKey: slot.slotKey,
+                    id: null,
+                    code: slot.code,
+                    type: 'stall',
+                    zone: `FIXED STALL SLOT #${slot.code}`,
+                    name: `Lagoon Stall Slot ${slot.code} (${idx + 1})`,
+                    status: 'Fixed Placement',
+                    desc: 'Fixed stall owner slot at PUP Lagoon. Assign a registered stall from ApplicationDbContext to link its menu and hours.',
+                    price: 'Pending assignment',
+                    hours: '7:00 AM – 6:00 PM',
+                    x: slot.x,
+                    y: slot.y,
+                    isDb: false
+                };
+            });
+
+            const dbPins = @Html.Raw(pinsJson);
+            const pins = [...fixedStallSlots, ...dbPins];
+
+            let selectedKey = pins.length > 0 ? pins[0].slotKey : null;
+
             function selectPin(pin) {
-                selectedId = pin.id;
+                selectedKey = pin.slotKey;
                 previewZone.textContent = pin.zone;
                 previewName.textContent = pin.name;
                 previewDesc.textContent = pin.desc;
                 previewPrice.textContent = pin.price;
                 previewHours.textContent = pin.hours;
                 previewCoords.textContent = `X: ${pin.x}% · Y: ${pin.y}%`;
-                previewLink.setAttribute('href', `/Stalls/Details/${pin.id}`);
+                previewLink.setAttribute('href', pin.isDb && pin.id ? `/Stalls/Details/${pin.id}` : '/Stalls');
 
                 if (pin.type === 'latag') {
                     previewBadge.textContent = pin.status;
@@ -213,21 +431,13 @@
                 pins.forEach(function(pin) {
                     const btn = document.createElement('button');
                     btn.type = 'button';
-                    btn.className = 'btn p-0 position-absolute translate-middle border-0 shadow-sm rounded-circle d-flex align-items-center justify-content-center';
+                    btn.className = 'lagoon-pin' + (pin.slotKey === selectedKey ? ' is-selected' : '');
                     btn.style.left = pin.x + '%';
                     btn.style.top = pin.y + '%';
-                    btn.style.width = pin.id === selectedId ? '38px' : '32px';
-                    btn.style.height = pin.id === selectedId ? '38px' : '32px';
                     btn.style.background = pin.type === 'latag' ? 'var(--lagilap-gold)' : 'var(--lagilap-maroon)';
                     btn.style.color = pin.type === 'latag' ? '#412D00' : '#ffffff';
-                    btn.style.outline = pin.id === selectedId ? '4px solid rgba(229, 169, 38, 0.55)' : 'none';
-                    btn.style.transition = 'all 0.15s ease-out';
                     btn.title = pin.name;
-
-                    const label = document.createElement('span');
-                    label.className = 'small fw-bold';
-                    label.textContent = pin.code;
-                    btn.appendChild(label);
+                    btn.textContent = pin.code;
 
                     btn.addEventListener('click', function(e) {
                         e.stopPropagation();
@@ -238,54 +448,114 @@
                 });
             }
 
-            toggleBtn.addEventListener('click', function() {
-                placeMode = !placeMode;
-                if (placeMode) {
-                    toggleBtn.textContent = '+ Drop New Pin: ON';
-                    toggleBtn.style.background = 'var(--lagilap-maroon)';
-                    toggleBtn.style.color = '#ffffff';
-                    canvas.style.cursor = 'crosshair';
-                    modeHint.textContent = 'Click anywhere on the blank map to place a test pin.';
-                } else {
-                    toggleBtn.textContent = '+ Drop New Pin: OFF';
-                    toggleBtn.style.background = 'var(--lagilap-cream-soft)';
-                    toggleBtn.style.color = 'var(--lagilap-maroon)';
-                    canvas.style.cursor = 'default';
-                    modeHint.textContent = 'Click a pin to view stall info.';
+            toolbar.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
+            toolbar.addEventListener('click', function(e) { e.stopPropagation(); });
+
+            document.getElementById('btn-zoom-in').addEventListener('click', function() {
+                scale = Math.min(3.5, +(scale + 0.25).toFixed(2));
+                applyTransform();
+            });
+            document.getElementById('btn-zoom-out').addEventListener('click', function() {
+                scale = Math.max(0.75, +(scale - 0.25).toFixed(2));
+                applyTransform();
+            });
+            document.getElementById('btn-rot-left').addEventListener('click', function() {
+                rotation -= 15;
+                applyTransform();
+            });
+            document.getElementById('btn-rot-right').addEventListener('click', function() {
+                rotation += 15;
+                applyTransform();
+            });
+            document.getElementById('btn-reset-view').addEventListener('click', function() {
+                scale = 1;
+                rotation = 0;
+                panX = 0;
+                panY = 0;
+                applyTransform();
+            });
+
+            canvas.addEventListener('wheel', function(e) {
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? 0.15 : -0.15;
+                scale = Math.max(0.75, Math.min(3.5, +(scale + delta).toFixed(2)));
+                applyTransform();
+            }, { passive: false });
+
+            canvas.addEventListener('pointerdown', function(e) {
+                if (placeMode || e.target.closest('.lagoon-pin')) return;
+                isDragging = true;
+                didDrag = false;
+                dragStartX = e.clientX - panX;
+                dragStartY = e.clientY - panY;
+                canvas.classList.add('is-dragging');
+                canvas.setPointerCapture(e.pointerId);
+            });
+
+            canvas.addEventListener('pointermove', function(e) {
+                const pos = getStagePercent(e.clientX, e.clientY);
+                hoverCoords.textContent = `X: ${pos.x}% · Y: ${pos.y}%`;
+
+                if (!isDragging) return;
+                didDrag = true;
+                panX = e.clientX - dragStartX;
+                panY = e.clientY - dragStartY;
+                applyTransform();
+            });
+
+            canvas.addEventListener('pointerup', function(e) {
+                if (!isDragging) return;
+                isDragging = false;
+                canvas.classList.remove('is-dragging');
+                if (canvas.hasPointerCapture(e.pointerId)) {
+                    canvas.releasePointerCapture(e.pointerId);
                 }
             });
 
-            canvas.addEventListener('mousemove', function(e) {
-                const rect = canvas.getBoundingClientRect();
-                const x = Math.round(((e.clientX - rect.left) / rect.width) * 100);
-                const y = Math.round(((e.clientY - rect.top) / rect.height) * 100);
-                hoverCoords.textContent = `X: ${x}% · Y: ${y}%`;
-            });
+            if (canDropPin && toggleBtn) {
+                toggleBtn.addEventListener('click', function() {
+                    placeMode = !placeMode;
+                    if (placeMode) {
+                        toggleBtn.textContent = '+ Drop New Pin: ON';
+                        toggleBtn.style.background = 'var(--lagilap-maroon)';
+                        toggleBtn.style.color = '#ffffff';
+                        canvas.classList.add('is-placing');
+                        modeHint.textContent = 'Click anywhere on the map to place a test pin.';
+                    } else {
+                        toggleBtn.textContent = '+ Drop New Pin: OFF';
+                        toggleBtn.style.background = 'var(--lagilap-cream-soft)';
+                        toggleBtn.style.color = 'var(--lagilap-maroon)';
+                        canvas.classList.remove('is-placing');
+                        modeHint.textContent = 'Drag to pan · Scroll to zoom · Click a pin to view stall info.';
+                    }
+                });
 
-            canvas.addEventListener('click', function(e) {
-                if (!placeMode) return;
-                const rect = canvas.getBoundingClientRect();
-                const x = Math.round(((e.clientX - rect.left) / rect.width) * 100);
-                const y = Math.round(((e.clientY - rect.top) / rect.height) * 100);
+                canvas.addEventListener('click', function(e) {
+                    if (!placeMode || didDrag) return;
+                    const pos = getStagePercent(e.clientX, e.clientY);
 
-                const newPin = {
-                    id: 100 + customCount,
-                    code: 'P' + customCount,
-                    type: 'stall',
-                    zone: `CUSTOM PIN #${customCount} · LAGOON`,
-                    name: `New Stall Pin #${customCount}`,
-                    status: 'Open',
-                    desc: 'Newly placed map pin ready to link to a Lagoon food stall or Latag.',
-                    price: '₱30.00 – ₱80.00',
-                    hours: '8:00 AM – 5:00 PM',
-                    x: x,
-                    y: y
-                };
-                customCount++;
-                pins.push(newPin);
-                selectPin(newPin);
-            });
+                    const newPin = {
+                        slotKey: 'custom-' + customCount,
+                        id: 100 + customCount,
+                        code: 'P' + customCount,
+                        type: 'stall',
+                        zone: `CUSTOM PIN #${customCount} · LAGOON`,
+                        name: `New Stall Pin #${customCount}`,
+                        status: 'Open',
+                        desc: 'Newly placed map pin ready to link to a Lagoon food stall or Latag.',
+                        price: '₱30.00 – ₱80.00',
+                        hours: '8:00 AM – 5:00 PM',
+                        x: pos.x,
+                        y: pos.y,
+                        isDb: false
+                    };
+                    customCount++;
+                    pins.push(newPin);
+                    selectPin(newPin);
+                });
+            }
 
+            applyTransform();
             if (pins.length > 0) {
                 selectPin(pins[0]);
             } else {
