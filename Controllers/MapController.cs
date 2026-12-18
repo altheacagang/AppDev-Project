@@ -1,5 +1,4 @@
-﻿
-using LaGilap.Data;
+﻿using LaGilap.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -52,31 +51,15 @@ namespace LaGilap.Controllers
                 return new
                 {
                     id = s.StallId,
-
                     stallNumber = s.StallNumber,
-
-                    code = isLatag
-                        ? "SL"
-                        : $"{s.StallNumber:00}",
-
-                    type = isLatag
-                        ? "latag"
-                        : "stall",
-
+                    code = isLatag ? "SL" : $"{s.StallNumber:00}",
+                    type = isLatag ? "latag" : "stall",
                     name = s.StallName,
-
                     x = isLatag
-                        ? (int?)Math.Clamp(
-                            Math.Round(
-                                ((lng - 121.0090m) / 0.0040m) * 100m),
-                            8m, 92m)
+                        ? (int?)Math.Clamp(Math.Round(((lng - 121.0090m) / 0.0040m) * 100m), 8m, 92m)
                         : null,
-
                     y = isLatag
-                        ? (int?)Math.Clamp(
-                            Math.Round(
-                                ((lat - 14.5960m) / 0.0040m) * 100m),
-                            15m, 88m)
+                        ? (int?)Math.Clamp(Math.Round(((lat - 14.5960m) / 0.0040m) * 100m), 15m, 96m)
                         : null
                 };
             }).ToList();

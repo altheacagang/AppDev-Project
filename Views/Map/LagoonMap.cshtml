@@ -22,18 +22,19 @@
         var lng = s.Longitude ?? 121.0101m;
 
         var xPct = (int)Math.Clamp(Math.Round(((lng - 121.0090m) / 0.0040m) * 100m), 8m, 92m);
-        var yPct = (int)Math.Clamp(Math.Round(((lat - 14.5960m) / 0.0040m) * 100m), 15m, 88m);
+        var yPct = (int)Math.Clamp(Math.Round(((lat - 14.5960m) / 0.0040m) * 100m), 15m, 96m);
 
-        var isLatag = s.IsStudentLatag;
+        var isLatag = (s.Latags != null && s.Latags.Any()) ||
+                      (!string.IsNullOrWhiteSpace(s.Landmark) && s.Landmark.Contains("Latag", StringComparison.OrdinalIgnoreCase));
 
         return new
         {
             slotKey = $"db-{s.StallId}",
             id = s.StallId,
-            stallNumber = s.StallNumber,
-            code = isLatag ? "SL" : $"{s.StallNumber:00}",
+            stallNumber = isLatag ? (int?)null : s.StallId,
+            code = isLatag ? "SL" : $"{s.StallId:00}",
             type = isLatag ? "latag" : "stall",
-            zone = isLatag ? "STUDENT LATAG" : $"LAGOON · STALL #{s.StallNumber:00}",
+            zone = isLatag ? "STUDENT LATAG" : $"LAGOON · STALL #{s.StallId:00}",
             name = s.StallName,
             status = isLatag ? "Student Latag" : "Registered",
             desc = string.IsNullOrWhiteSpace(s.Description) ? "PUP Lagoon seller." : s.Description,
@@ -100,6 +101,13 @@
         .lagoon-pin.is-selected {
             outline: 4px solid rgba(229, 169, 38, 0.85);
             z-index: 20;
+        }
+
+        .lagoon-pin.is-na {
+            background: #9E9589 !important;
+            color: #FFFDF7 !important;
+            font-size: 8.5px !important;
+            opacity: 0.9;
         }
 
     .map-toolbar {
@@ -312,7 +320,7 @@
                 };
             }
 
-            // All fixed stall slots from MAP.jpg (including every duplicate/double number)
+            // All fixed stall slots from MAP.jpg (17 at 70/46, N/A at 61/87, two 23 slots at 58/93 & 56/94)
             const fixedStallSlots = [
                 { slotKey: 'slot-01a', code: '1', x: 25, y: 14 },
                 { slotKey: 'slot-01b', code: '1', x: 27, y: 16 },
@@ -343,8 +351,7 @@
                 { slotKey: 'slot-15b', code: '15', x: 70, y: 40 },
                 { slotKey: 'slot-16a', code: '16', x: 70, y: 42 },
                 { slotKey: 'slot-16b', code: '16', x: 70, y: 44 },
-                { slotKey: 'slot-16c', code: '16', x: 70, y: 46 },
-                { slotKey: 'slot-17', code: '17', x: 70, y: 48 },
+                { slotKey: 'slot-17', code: '17', x: 70, y: 46 },
                 { slotKey: 'slot-18a', code: '18', x: 67, y: 62 },
                 { slotKey: 'slot-18b', code: '18', x: 67, y: 64 },
                 { slotKey: 'slot-19a', code: '19', x: 66, y: 67 },
@@ -355,8 +362,9 @@
                 { slotKey: 'slot-21b', code: '21', x: 64, y: 79 },
                 { slotKey: 'slot-22a', code: '22', x: 63, y: 81 },
                 { slotKey: 'slot-22b', code: '22', x: 62, y: 84 },
-                { slotKey: 'slot-22c', code: '22', x: 61, y: 87 },
-                { slotKey: 'slot-23', code: '23', x: 56, y: 94 },
+                { slotKey: 'slot-na-61-87', code: 'N/A', x: 61, y: 87, isNa: true },
+                { slotKey: 'slot-23', code: '23', x: 58, y: 93 },
+                { slotKey: 'slot-23b', code: '23', x: 56, y: 94 },
                 { slotKey: 'slot-24a', code: '24', x: 54, y: 95 },
                 { slotKey: 'slot-24b', code: '24', x: 52, y: 96 },
                 { slotKey: 'slot-25a', code: '25', x: 50, y: 96 },
@@ -365,7 +373,26 @@
                 { slotKey: 'slot-26b', code: '26', x: 44, y: 96 },
                 { slotKey: 'slot-27a', code: '27', x: 41, y: 93 },
                 { slotKey: 'slot-27b', code: '27', x: 39, y: 92 }
-            ].map(function(slot, idx) {
+            ].map(function(slot) {
+                if (slot.isNa) {
+                    return {
+                        slotKey: slot.slotKey,
+                        id: null,
+                        code: 'N/A',
+                        type: 'na',
+                        zone: 'UNASSIGNED SPOT',
+                        name: 'N/A (No Numbered Stall)',
+                        status: 'N/A',
+                        desc: 'This spot is not assigned a fixed stall number.',
+                        price: 'N/A',
+                        hours: 'Not available',
+                        x: slot.x,
+                        y: slot.y,
+                        isDb: false,
+                        isNa: true
+                    };
+                }
+
                 return {
                     slotKey: slot.slotKey,
                     id: null,
@@ -379,7 +406,8 @@
                     hours: 'Not available',
                     x: slot.x,
                     y: slot.y,
-                    isDb: false
+                    isDb: false,
+                    isNa: false
                 };
             });
 
@@ -390,6 +418,7 @@
             );
 
             const linkedSlots = fixedStallSlots.map(slot => {
+                if (slot.isNa) return slot;
                 const stall = registeredStalls.get(Number(slot.code));
                 if (!stall) return slot;
                 return {
@@ -416,7 +445,11 @@
                 previewLink.setAttribute('href', pin.isDb && pin.id ? `/Stalls/Details/${pin.id}` : '/Stalls');
                 previewLink.textContent = pin.isDb ? 'Open Stall Menu & Reviews →' : 'Browse Food Stalls →';
 
-                if (pin.type === 'latag') {
+                if (pin.isNa || pin.type === 'na') {
+                    previewBadge.textContent = 'N/A';
+                    previewBadge.style.background = '#E9E6D8';
+                    previewBadge.style.color = '#514B40';
+                } else if (pin.type === 'latag') {
                     previewBadge.textContent = pin.status;
                     previewBadge.style.background = '#FFEED8';
                     previewBadge.style.color = '#412D00';
@@ -436,15 +469,20 @@
             function renderPins() {
                 pinsLayer.innerHTML = '';
                 pins.forEach(function(pin) {
+                    const isNa = Boolean(pin.isNa || pin.type === 'na');
                     const btn = document.createElement('button');
                     btn.type = 'button';
-                    btn.className = 'lagoon-pin' + (pin.slotKey === selectedKey ? ' is-selected' : '');
+                    btn.className = 'lagoon-pin'
+                        + (pin.slotKey === selectedKey ? ' is-selected' : '')
+                        + (isNa ? ' is-na' : '');
                     btn.style.left = pin.x + '%';
                     btn.style.top = pin.y + '%';
-                    btn.style.background = pin.type === 'latag' ? 'var(--lagilap-gold)' : 'var(--lagilap-maroon)';
-                    btn.style.color = pin.type === 'latag' ? '#412D00' : '#ffffff';
+                    if (!isNa) {
+                        btn.style.background = pin.type === 'latag' ? 'var(--lagilap-gold)' : 'var(--lagilap-maroon)';
+                        btn.style.color = pin.type === 'latag' ? '#412D00' : '#ffffff';
+                    }
                     btn.title = pin.name;
-                    btn.textContent = pin.code;
+                    btn.textContent = isNa ? '' : pin.code;
 
                     btn.addEventListener('click', function(e) {
                         e.stopPropagation();
