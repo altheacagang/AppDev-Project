@@ -366,3 +366,5 @@ FodyWeavers.xsd
 wwwroot/uploads/
 
 App_Data/StudentIds/
+App_Data/StudentIds/
+wwwroot/uploads/

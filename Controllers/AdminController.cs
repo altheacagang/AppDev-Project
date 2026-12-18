@@ -110,29 +110,18 @@ namespace LaGilap.Controllers
             return View("StudentVerification", vm);
         }
 
+        // CHANGED: the photo now comes from the shared database
         [HttpGet]
         public async Task<IActionResult> ViewIdImage(int id)
         {
-            var verification = await _context.StudentVerifications.FindAsync(id);
-            if (verification == null || string.IsNullOrWhiteSpace(verification.IdImagePath))
-                return NotFound();
+            var image = await _context.Set<StudentIdImage>()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(i => i.VerificationId == id);
+            if (image == null) return NotFound();
 
-            var safeFileName = Path.GetFileName(verification.IdImagePath);
-            var fullPath = Path.Combine(_environment.ContentRootPath, "App_Data", "StudentIds", safeFileName);
-
-            if (!System.IO.File.Exists(fullPath))
-                return NotFound();
-
-            var ext = Path.GetExtension(safeFileName).ToLowerInvariant();
-            var contentType = ext switch
-            {
-                ".png" => "image/png",
-                ".webp" => "image/webp",
-                ".pdf" => "application/pdf",
-                _ => "image/jpeg"
-            };
-
-            return PhysicalFile(fullPath, contentType);
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+            Response.Headers["Cache-Control"] = "no-store";
+            return File(image.Data, image.ContentType);
         }
 
         [HttpPost]

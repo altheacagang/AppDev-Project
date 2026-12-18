@@ -13,16 +13,13 @@ namespace LaGilap.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
-        private readonly IWebHostEnvironment _environment;
 
         public VerificationController(
             ApplicationDbContext context,
-            UserManager<ApplicationUser> userManager,
-            IWebHostEnvironment environment)
+            UserManager<ApplicationUser> userManager)
         {
             _context = context;
             _userManager = userManager;
-            _environment = environment;
         }
 
         public class UploadIdViewModel
@@ -75,9 +72,15 @@ namespace LaGilap.Controllers
                 return View(model);
             }
 
-            var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".webp" };
             var extension = Path.GetExtension(model.IdImage.FileName).ToLowerInvariant();
-            if (!allowedExtensions.Contains(extension))
+            var contentType = extension switch
+            {
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".png" => "image/png",
+                ".webp" => "image/webp",
+                _ => null
+            };
+            if (contentType == null)
             {
                 ModelState.AddModelError(nameof(model.IdImage), "JPG, JPEG, PNG, o WEBP lang ang pwede.");
                 return View(model);
@@ -90,22 +93,19 @@ namespace LaGilap.Controllers
                 return View(model);
             }
 
-            var uploadFolder = Path.Combine(_environment.ContentRootPath, "App_Data", "StudentIds");
-            Directory.CreateDirectory(uploadFolder);
-
-            var fileName = $"{user.Id}_{Guid.NewGuid()}{extension}";
-            var fullPath = Path.Combine(uploadFolder, fileName);
-
-            await using (var stream = new FileStream(fullPath, FileMode.Create))
-            {
-                await model.IdImage.CopyToAsync(stream);
-            }
+            using var stream = new MemoryStream();
+            await model.IdImage.CopyToAsync(stream);
 
             var verification = new StudentVerification
             {
                 UserId = user.Id,
                 StudentIdNumber = model.StudentIdNumber.Trim(),
-                IdImagePath = fileName,
+                IdImagePath = $"{Guid.NewGuid()}{extension}", // file name only; the photo is in IdImage
+                IdImage = new StudentIdImage
+                {
+                    Data = stream.ToArray(),
+                    ContentType = contentType
+                },
                 Status = VerificationStatus.Pending,
                 SubmittedAt = DateTime.UtcNow
             };
