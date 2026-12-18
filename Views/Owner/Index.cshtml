@@ -1,21 +1,11 @@
 @using LaGilap.Models
 @{
     Layout = null;
-    var isLatag = string.Equals(Context.Request.Query["type"], "latag", StringComparison.OrdinalIgnoreCase);
+    var stall = ViewBag.Stall as Stall ?? new Stall();
+    var isLatag = stall.IsStudentLatag;
+    var hasFixedStall = stall.StallNumber.HasValue;
+    var stallCode = isLatag ? "SL" : hasFixedStall ? $"#{stall.StallNumber:00}" : "Not assigned";
     ViewData["Title"] = (isLatag ? "Student Latag Portal" : "Stall Owner Portal") + " — LAGILAP";
-
-    var stall = ViewBag.Stall as Stall ?? new Stall
-    {
-        StallName = isLatag ? "Kuya Marco's Daily Latag" : "Ate Nena's Sisig Hub",
-        Landmark = isLatag ? "Latag Spot #02 · Lagoon Shade" : "Stall #04 · East Walkway",
-        Description = isLatag
-            ? "Freshly packed graham cups, sandwiches, and iced coffee for afternoon classes."
-            : "Sizzling pork sisig, tofu sisig budget meals, and iced gulaman combos for PUPians.",
-        OpenTime = new TimeSpan(8, 0, 0),
-        CloseTime = new TimeSpan(18, 0, 0),
-        Latitude = 14.5979m,
-        Longitude = 121.0108m
-    };
 
     var products = ViewBag.Products as List<Product> ?? new List<Product>();
     var activeOrders = ViewBag.ActiveOrders as List<Order> ?? new List<Order>();
@@ -706,12 +696,20 @@
             <div id="tab-stall-info" class="portal-tab-panel d-none">
                 <h1 class="portal-heading">@(isLatag ? "Latag Information & Map Pin" : "Stall Information & Map Pin")</h1>
                 <p class="portal-subtitle">
-                    Update your stall profile (FR-011) and set your pin location on the Lagoon sketch map (AC-024).
+                    Update your stall profile and view your assigned map location.
                 </p>
 
                 <div class="workspace-grid">
                     <section class="panel-card">
                         <h2 class="card-heading mb-3">@(isLatag ? "Latag Profile" : "Stall Profile")</h2>
+                        <div class="mb-3">
+                            <label class="field-label">Assigned Stall Number</label>
+                            <input class="lagilap-input" value="@stallCode" readonly />
+                            @if (!isLatag && !hasFixedStall)
+                            {
+                                <p class="small text-muted mt-2">Contact the administrator to confirm your stall assignment.</p>
+                            }
+                        </div>
 
                         @if (User.IsInRole("Owner"))
                         {
@@ -745,9 +743,9 @@
 
                             <div class="row g-2 mb-3">
                                 <div class="col-sm-6">
-                                    <label for="Landmark" class="field-label">@(isLatag ? "Lagoon Spot / Zone" : "Stall Number / Zone")</label>
+                                    <label for="Landmark" class="field-label">@(isLatag ? "Lagoon Spot / Zone" : "Landmark / Zone")</label>
                                     <input id="Landmark" name="Landmark" type="text" class="lagilap-input"
-                                           value="@(stall.Landmark ?? "Stall #04 · East Walkway")" />
+                                           value="@stall.Landmark" />
                                 </div>
                                 <div class="col-sm-6">
                                     <label class="field-label">Operating Hours</label>
@@ -767,6 +765,15 @@
                     </section>
 
                     <section class="panel-card">
+                        @if (hasFixedStall)
+                        {
+                            <h2 class="card-heading mb-3">Fixed Map Location</h2>
+                            <p>Your assigned stall is <strong>@stallCode</strong>. All map pins with this number refer to your stall.</p>
+                            <p class="map-help">Your physical stall location cannot be changed here.</p>
+                            <a asp-controller="Map" asp-action="Index" class="btn btn-outline-secondary rounded-pill">View Lagoon Map</a>
+                        }
+                        else
+                        {
                         <div class="card-title-row">
                             <h2 class="card-heading">Map Pin Location</h2>
                             <span class="coord-readout" id="coordReadout">X: 28% &middot; Y: 32%</span>
@@ -801,6 +808,7 @@
                                 Update Map Pin
                             </button>
                         </form>
+                        }
                     </section>
                 </div>
             </div>
@@ -984,7 +992,7 @@
                 lngInput.value = (121.0090 + (clampedX / 100) * 0.0040).toFixed(6);
             }
 
-            sketchMap.addEventListener('click', function(e) {
+            sketchMap?.addEventListener('click', function(e) {
                 const rect = sketchMap.getBoundingClientRect();
                 const xPct = ((e.clientX - rect.left) / rect.width) * 100;
                 const yPct = ((e.clientY - rect.top) / rect.height) * 100;

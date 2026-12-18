@@ -24,19 +24,19 @@
         var xPct = (int)Math.Clamp(Math.Round(((lng - 121.0090m) / 0.0040m) * 100m), 8m, 92m);
         var yPct = (int)Math.Clamp(Math.Round(((lat - 14.5960m) / 0.0040m) * 100m), 15m, 88m);
 
-        var isLatag = (s.Latags != null && s.Latags.Any()) ||
-                      (!string.IsNullOrWhiteSpace(s.Landmark) && s.Landmark.Contains("Latag", StringComparison.OrdinalIgnoreCase));
+        var isLatag = s.IsStudentLatag;
 
         return new
         {
             slotKey = $"db-{s.StallId}",
             id = s.StallId,
-            code = isLatag ? "SL" : $"{s.StallId:00}",
+            stallNumber = s.StallNumber,
+            code = isLatag ? "SL" : $"{s.StallNumber:00}",
             type = isLatag ? "latag" : "stall",
-            zone = string.IsNullOrWhiteSpace(s.Landmark) ? $"LAGOON · STALL #{s.StallId:00}" : s.Landmark.ToUpperInvariant(),
+            zone = isLatag ? "STUDENT LATAG" : $"LAGOON · STALL #{s.StallNumber:00}",
             name = s.StallName,
-            status = isLatag ? "Student Latag" : "Open",
-            desc = string.IsNullOrWhiteSpace(s.Description) ? "Verified PUP Lagoon food stall." : s.Description,
+            status = isLatag ? "Student Latag" : "Registered",
+            desc = string.IsNullOrWhiteSpace(s.Description) ? "PUP Lagoon seller." : s.Description,
             price = priceText,
             hours = $"{openText} – {closeText}",
             x = xPct,
@@ -372,11 +372,11 @@
                     code: slot.code,
                     type: 'stall',
                     zone: `FIXED STALL SLOT #${slot.code}`,
-                    name: `Lagoon Stall Slot ${slot.code} (${idx + 1})`,
-                    status: 'Fixed Placement',
-                    desc: 'Fixed stall owner slot at PUP Lagoon. Assign a registered stall from ApplicationDbContext to link its menu and hours.',
+                    name: `Lagoon Stall #${slot.code.padStart(2, "0")}`,
+                    status: 'Unassigned',
+                    desc: 'No active registered stall is linked to this slot.',
                     price: 'Pending assignment',
-                    hours: '7:00 AM – 6:00 PM',
+                    hours: 'Not available',
                     x: slot.x,
                     y: slot.y,
                     isDb: false
@@ -384,7 +384,24 @@
             });
 
             const dbPins = @Html.Raw(pinsJson);
-            const pins = [...fixedStallSlots, ...dbPins];
+            const registeredStalls = new Map(
+                dbPins.filter(p => p.type === 'stall' && p.stallNumber != null)
+                    .map(p => [Number(p.stallNumber), p])
+            );
+
+            const linkedSlots = fixedStallSlots.map(slot => {
+                const stall = registeredStalls.get(Number(slot.code));
+                if (!stall) return slot;
+                return {
+                    ...slot,
+                    ...stall,
+                    slotKey: slot.slotKey,
+                    x: slot.x,
+                    y: slot.y
+                };
+            });
+
+            const pins = [...linkedSlots, ...dbPins.filter(p => p.type === 'latag')];
 
             let selectedKey = pins.length > 0 ? pins[0].slotKey : null;
 
@@ -397,11 +414,16 @@
                 previewHours.textContent = pin.hours;
                 previewCoords.textContent = `X: ${pin.x}% · Y: ${pin.y}%`;
                 previewLink.setAttribute('href', pin.isDb && pin.id ? `/Stalls/Details/${pin.id}` : '/Stalls');
+                previewLink.textContent = pin.isDb ? 'Open Stall Menu & Reviews →' : 'Browse Food Stalls →';
 
                 if (pin.type === 'latag') {
                     previewBadge.textContent = pin.status;
                     previewBadge.style.background = '#FFEED8';
                     previewBadge.style.color = '#412D00';
+                } else if (!pin.isDb) {
+                    previewBadge.textContent = pin.status;
+                    previewBadge.style.background = '#E9E6D8';
+                    previewBadge.style.color = '#514B40';
                 } else {
                     previewBadge.textContent = pin.status;
                     previewBadge.style.background = '#D9F5E5';
