@@ -31,6 +31,11 @@ namespace LaGilap.Controllers
             public string Email { get; set; } = string.Empty;
             public string FullName { get; set; } = string.Empty;
             public string Role { get; set; } = string.Empty;
+
+            // Student, Student Latag, Stall Owner, or Admin
+            public string AccountType { get; set; } = string.Empty;
+            public string? ContactNumber { get; set; }
+            public string? StallNames { get; set; }
             public bool IsSuspended { get; set; }
             public DateTimeOffset? LockoutEnd { get; set; }
         }
@@ -42,11 +47,38 @@ namespace LaGilap.Controllers
             public int RejectedCount { get; set; }
             public int TotalUsersCount { get; set; }
 
+            public int StudentCount => CountType("Student");
+            public int LatagCount => CountType("Student Latag");
+            public int OwnerCount => CountType("Stall Owner");
+
+            private int CountType(string accountType) =>
+                Users.Count(u => u.AccountType == accountType);
+
+            // Account type of the user who sent a verification
+            public string AccountTypeOf(string userId) =>
+                Users.FirstOrDefault(u => u.Id == userId)
+                    ?.AccountType ?? "Student";
+
             public List<StudentVerification> Verifications
                 { get; set; } = new();
 
             public List<AdminUserRow> Users
                 { get; set; } = new();
+        }
+
+        // ---------- Account Type ----------
+        // Stall owners and student Latag sellers both use the Owner role.
+        // Only student sellers submit a Student ID when they register.
+        private static string GetAccountType(
+            IList<string> roles, bool hasStudentId)
+        {
+            if (roles.Contains("Admin"))
+                return "Admin";
+
+            if (roles.Contains("Owner"))
+                return hasStudentId ? "Student Latag" : "Stall Owner";
+
+            return "Student";
         }
 
         // ---------- Dashboard ----------
@@ -89,6 +121,25 @@ namespace LaGilap.Controllers
 
             var userRows = new List<AdminUserRow>();
 
+            // Users who submitted a Student ID or COR
+            var usersWithStudentId = latestVerifications
+                .Select(v => v.UserId)
+                .ToHashSet();
+
+            // Stall names of each owner
+            var stalls = await _context.Stalls
+                .AsNoTracking()
+                .OrderBy(s => s.StallName)
+                .Select(s => new { s.OwnerId, s.StallName })
+                .ToListAsync();
+
+            var stallNamesByOwner = stalls
+                .GroupBy(s => s.OwnerId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => string.Join(", ",
+                        g.Select(s => s.StallName)));
+
             foreach (var u in allUsers)
             {
                 var roles =
@@ -103,6 +154,11 @@ namespace LaGilap.Controllers
                     Email = u.Email ?? u.UserName ?? string.Empty,
                     FullName = u.FullName,
                     Role = roles.FirstOrDefault() ?? "None",
+                    AccountType = GetAccountType(
+                        roles, usersWithStudentId.Contains(u.Id)),
+                    ContactNumber = u.ContactNumber,
+                    StallNames =
+                        stallNamesByOwner.GetValueOrDefault(u.Id),
                     IsSuspended = isLocked,
                     LockoutEnd = u.LockoutEnd
                 });
