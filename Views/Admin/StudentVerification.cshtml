@@ -133,20 +133,29 @@
                                     <span class="badge rounded-pill px-3 py-1" style="@badgeStyle">@v.Status</span>
                                 </td>
                                 <td class="text-end">
-                                    <form asp-controller="Admin" asp-action="Approve" method="post" class="d-inline m-0 me-1">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@v.VerificationId" />
-                                        <button type="submit" class="btn btn-sm lagilap-btn-primary rounded-pill px-3">
-                                            Approve
-                                        </button>
-                                    </form>
-                                    <form asp-controller="Admin" asp-action="Reject" method="post" class="d-inline m-0">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@v.VerificationId" />
-                                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">
-                                            Reject
-                                        </button>
-                                    </form>
+                                    @if (v.Status == VerificationStatus.Pending)
+                                    {
+                                        <form asp-controller="Admin" asp-action="Approve" method="post" class="m-0 mb-2">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@v.VerificationId" />
+                                            <button type="submit" class="btn btn-sm lagilap-btn-primary rounded-pill px-3">Approve</button>
+                                        </form>
+                                        <form asp-controller="Admin" asp-action="Reject" method="post" class="m-0">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@v.VerificationId" />
+                                            <label for="reason-@v.VerificationId" class="small fw-semibold">Rejection reason</label>
+                                            <textarea id="reason-@v.VerificationId" name="rejectionReason" class="form-control form-control-sm mb-2" rows="2" maxlength="300" required placeholder="Enter reason for rejection"></textarea>
+                                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">Reject</button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <span class="small text-muted">Already reviewed</span>
+                                        @if (v.Status == VerificationStatus.Rejected && !string.IsNullOrWhiteSpace(v.RejectionReason))
+                                        {
+                                            <div class="small text-danger text-break mt-1">@v.RejectionReason</div>
+                                        }
+                                    }
                                 </td>
                             </tr>
                         }
