@@ -836,8 +836,14 @@
                                            value="@stall.Landmark" />
                                 </div>
                                 <div class="col-sm-6">
-                                    <label class="field-label">Operating Hours</label>
-                                    <input type="text" class="lagilap-input" value="@hoursDisplay" readonly />
+                                    <label for="OpenTime" class="field-label">Opening Time</label>
+                                    <input id="OpenTime" name="OpenTime" type="time" class="lagilap-input"
+                                           value="@((stall.OpenTime ?? new TimeSpan(8, 0, 0)).ToString(@"hh\:mm"))" required />
+                                </div>
+                                <div class="col-sm-6">
+                                    <label for="CloseTime" class="field-label">Closing Time</label>
+                                    <input id="CloseTime" name="CloseTime" type="time" class="lagilap-input"
+                                           value="@((stall.CloseTime ?? new TimeSpan(18, 0, 0)).ToString(@"hh\:mm"))" required />
                                 </div>
                             </div>
 
