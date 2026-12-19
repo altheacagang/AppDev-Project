@@ -17,4 +17,12 @@
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
   </ItemGroup>
 
+  <!-- The NUnit test project lives in a subfolder; keep its files out of the web app build -->
+  <ItemGroup>
+    <Compile Remove="LaGilap.Tests\**" />
+    <Content Remove="LaGilap.Tests\**" />
+    <EmbeddedResource Remove="LaGilap.Tests\**" />
+    <None Remove="LaGilap.Tests\**" />
+  </ItemGroup>
+
 </Project>
